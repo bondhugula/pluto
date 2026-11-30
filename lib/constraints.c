@@ -1479,27 +1479,16 @@ void pluto_constraints_remove_dim(PlutoConstraints *cst, int pos) {
 
 /* Normalize row by its gcd */
 void pluto_constraints_normalize_row(PlutoConstraints *cst, int pos) {
-  int i, j, k;
-
   assert(cst->next == NULL);
-  assert(pos >= 0 && pos <= cst->nrows - 1);
+  assert(pos >= 0 && pos <= (int)cst->nrows - 1);
 
-  /* Normalize cst first */
-  for (i = 0; i < cst->nrows; i++) {
-    if (cst->val[i][0] == 0)
-      continue;
-    int64_t rowgcd = labs(cst->val[i][0]);
-    for (j = 1; j < cst->ncols; j++) {
-      if (cst->val[i][j] == 0)
-        break;
-      rowgcd = gcd(rowgcd, labs(cst->val[i][j]));
-    }
-    if (i == cst->nrows) {
-      if (rowgcd >= 2) {
-        for (k = 0; k < cst->ncols; k++) {
-          cst->val[i][k] /= rowgcd;
-        }
-      }
+  int64_t rowgcd = 0;
+  for (unsigned j = 0; j < cst->ncols; j++) {
+    rowgcd = gcd(rowgcd, cst->val[pos][j]);
+  }
+  if (rowgcd >= 2) {
+    for (unsigned j = 0; j < cst->ncols; j++) {
+      cst->val[pos][j] /= rowgcd;
     }
   }
 }
