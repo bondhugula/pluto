@@ -449,8 +449,6 @@ struct pluto_dep_list_list {
 };
 typedef struct pluto_dep_list_list PlutoDepListList;
 
-PlutoDepListList *pluto_dep_list_list_alloc();
-
 struct pluto_constraints_list {
   PlutoConstraints *constraints;
   PlutoDepList *deps;
@@ -467,17 +465,12 @@ typedef struct band {
   struct band **children;
 } Band;
 
-void dep_alloc_members(Dep *);
-void dep_free(Dep *);
-
 bool dep_satisfaction_test(Dep *dep, PlutoProg *prog, unsigned level);
 void pluto_compute_dep_satisfaction(PlutoProg *prog);
 int pluto_compute_dep_satisfaction_precise(PlutoProg *prog);
 bool dep_is_satisfied(Dep *dep);
-void pluto_detect_transformation_properties(PlutoProg *prog);
 void pluto_detect_hyperplane_types_stmtwise(PlutoProg *prog);
 
-void pluto_compute_satisfaction_vectors(PlutoProg *prog);
 void pluto_compute_dep_directions(PlutoProg *prog);
 void pluto_dep_satisfaction_reset(PlutoProg *prog);
 
@@ -490,9 +483,6 @@ PlutoConstraints **get_stmt_lin_ind_constraints(Stmt *stmt,
                                                 const PlutoProg *prog,
                                                 const PlutoConstraints *currcst,
                                                 int *orthonum);
-PlutoConstraints *get_global_independence_cst(PlutoConstraints ***ortho_cst,
-                                              int *orthonum,
-                                              const PlutoProg *prog);
 PlutoConstraints *get_non_trivial_sol_constraints(const PlutoProg *, bool);
 PlutoConstraints *get_coeff_bounding_constraints(const PlutoProg *);
 
@@ -501,34 +491,17 @@ void pluto_add_hyperplane_from_ilp_solution(int64_t *sol, PlutoProg *prog);
 
 int pluto_auto_transform(PlutoProg *prog);
 int pluto_multicore_codegen(FILE *fp, FILE *outfp, const PlutoProg *prog);
-int pluto_dynschedule_graph_codegen(PlutoProg *prog, FILE *sigmafp, FILE *outfp,
-                                    FILE *headerfp);
-int pluto_dynschedule_codegen(PlutoProg *prog, FILE *sigmafp, FILE *outfp,
-                              FILE *headerfp);
-int pluto_distmem_codegen(PlutoProg *prog, FILE *cloogfp, FILE *sigmafp,
-                          FILE *outfp, FILE *headerfp);
 
 int find_permutable_hyperplanes(PlutoProg *prog, bool lin_ind_mode,
                                 int max_sols, int band_depth);
 
-void detect_hyperplane_type(Stmt *stmts, int nstmts, Dep *deps, int ndeps, int,
-                            int, int);
 DepDir get_dep_direction(const Dep *dep, const PlutoProg *prog, unsigned level);
 
-void getOutermostTilableBand(PlutoProg *prog, int *bandStart, int *bandEnd);
-
 void pluto_gen_cloog_file(FILE *fp, const PlutoProg *prog);
-void cut_lightest_edge(Stmt *stmts, int nstmts, Dep *deps, int ndeps, int);
 void pluto_tile(PlutoProg *);
 bool pluto_create_tile_schedule(PlutoProg *prog, Band **bands, int nbands);
 
 int pluto_omp_parallelize(PlutoProg *prog);
-int pluto_dynschedule_graph_parallelize(PlutoProg *prog, FILE *sigmafp,
-                                        FILE *headerfp);
-int pluto_dynschedule_parallelize(PlutoProg *prog, FILE *sigmafp,
-                                  FILE *headerfp, FILE *pifp);
-int pluto_distmem_parallelize(PlutoProg *prog, FILE *sigmafp, FILE *headerfp,
-                              FILE *pifp);
 
 bool is_scc_stencil(int scc_id, PlutoProg *prog);
 void ddg_update(Graph *g, PlutoProg *prog);
@@ -547,71 +520,10 @@ void pluto_update_deps(Stmt *stmt, PlutoConstraints *cst, PlutoProg *prog);
 int dep_satisfaction_update(PlutoProg *prog, int level);
 int deps_satisfaction_check(PlutoProg *prog);
 
-PlutoMatrix *get_new_access_func(const Stmt *stmt, const PlutoMatrix *acc,
-                                 const PlutoProg *prog);
-PlutoConstraints *pluto_compute_region_data(const Stmt *stmt,
-                                            const PlutoConstraints *dom,
-                                            const PlutoAccess *acc,
-                                            int copy_level,
-                                            const PlutoProg *prog);
-
 int generate_declarations(const PlutoProg *prog, FILE *outfp);
 int pluto_gen_cloog_code(const PlutoProg *prog, int cloogf, int cloogl,
                          FILE *cloogfp, FILE *outfp);
 void pluto_add_given_stmt(PlutoProg *prog, Stmt *stmt);
-
-PlutoConstraints *compute_flow_in_of_dep(Dep *dep, int copy_level,
-                                         PlutoProg *prog,
-                                         int use_src_unique_dpolytope);
-PlutoConstraints *compute_flow_in(struct stmt_access_pair *wacc_stmt,
-                                  int copy_level, PlutoProg *prog);
-PlutoConstraints *compute_flow_out_of_dep(Dep *dep, int src_copy_level,
-                                          int *copy_level, PlutoProg *prog,
-                                          int split, PlutoConstraints **dcst1,
-                                          int *pi_mappings);
-PlutoConstraints *compute_flow_out(struct stmt_access_pair *wacc_stmt,
-                                   int src_copy_level, int *copy_level,
-                                   PlutoProg *prog, int *pi_mappings);
-void compute_flow_out_partitions(struct stmt_access_pair *wacc_stmt,
-                                 int src_copy_level, int *copy_level,
-                                 PlutoProg *prog,
-                                 PlutoConstraintsList *atomic_flowouts,
-                                 int *pi_mappings);
-PlutoConstraints *compute_write_out(struct stmt_access_pair *wacc_stmt,
-                                    int copy_level, PlutoProg *prog);
-void split_deps_acc_flowout(PlutoConstraintsList *atomic_flowouts,
-                            int copy_level, int access_nrows, PlutoProg *prog);
-
-void generate_pi(FILE *pifp, FILE *headerfp, int outer_dist_loop_level,
-                 int inner_dist_loop_level, const PlutoProg *prog, Ploop *loop,
-                 int loop_num, int *dimensions_to_skip, int num_dimensions);
-void generate_outgoing(Stmt **loop_stmts, int nstmts, int *copy_level,
-                       PlutoProg *prog, int loop_num, int *pi_mappings,
-                       char *tasks_loops_decl, FILE *outfp, FILE *headerfp);
-void generate_incoming(Stmt **loop_stmts, int nstmts, int *copy_level,
-                       PlutoProg *prog, int loop_num, int *pi_mappings,
-                       FILE *outfp, FILE *headerfp);
-void generate_sigma(struct stmt_access_pair **wacc_stmts, int naccs,
-                    int *copy_level, PlutoProg *prog, int loop_num,
-                    int *pi_mappings, FILE *outfp, FILE *headerfp);
-void generate_sigma_dep_split(struct stmt_access_pair **wacc_stmts, int naccs,
-                              int *copy_level, PlutoProg *prog,
-                              PlutoConstraintsList *list, int loop_num,
-                              int *pi_mappings, FILE *outfp, FILE *headerfp);
-void generate_tau(struct stmt_access_pair **racc_stmts, int naccs,
-                  int *copy_level, PlutoProg *prog, int loop_num,
-                  int *pi_mappings, FILE *outfp, FILE *headerfp);
-PlutoConstraints *get_receiver_tiles_of_dep(Dep *dep, int src_copy_level,
-                                            int dest_copy_level,
-                                            PlutoProg *prog,
-                                            int use_src_unique_dpolytope);
-PlutoConstraints *get_receiver_tiles(struct stmt_access_pair **wacc_stmt,
-                                     int naccs, int src_copy_level,
-                                     int dest_copy_level, PlutoProg *prog,
-                                     int dep_loop_num, int *pi_mappings);
-
-void print_dynsched_file(char *srcFileName, FILE *cloogfp, FILE *outfp,
-                         PlutoProg *prog);
 
 int is_loop_dominated(Ploop *loop1, Ploop *loop2, const PlutoProg *prog);
 Ploop **pluto_get_parallel_loops(const PlutoProg *prog, unsigned *nploops);
@@ -658,15 +570,6 @@ Band **pluto_get_innermost_permutable_bands(const PlutoProg *prog,
                                             unsigned *ndbands);
 int pluto_loop_is_innermost(const Ploop *loop, const PlutoProg *prog);
 
-PlutoConstraints *pluto_get_transformed_dpoly(const Dep *dep, Stmt *src,
-                                              Stmt *dest);
-
-PlutoConstraints *pluto_find_dependence(PlutoConstraints *domain1,
-                                        PlutoConstraints *domain2, Dep *dep1,
-                                        Dep *dep2, PlutoProg *prog,
-                                        PlutoMatrix *access_matrix);
-
-int pluto_detect_mark_unrollable_loops(PlutoProg *prog);
 bool pluto_are_stmts_fused(Stmt **stmts, int nstmts, const PlutoProg *prog);
 
 void pluto_iss_dep(PlutoProg *prog);

@@ -159,11 +159,6 @@ void pluto_constraints_set_names_range(PlutoConstraints *cst, char **names,
                                        int dest_offset, int src_offset,
                                        int num);
 
-void pluto_constraints_set_names(PlutoConstraints *cst, char **names);
-void pluto_constraints_set_names_range(PlutoConstraints *cst, char **names,
-                                       int dest_offset, int src_offset,
-                                       int num);
-
 __isl_give isl_set *isl_set_from_pluto_constraints(const PlutoConstraints *cst,
                                                    isl_ctx *ctx);
 PlutoConstraints *isl_set_to_pluto_constraints(__isl_keep isl_set *set,
@@ -190,9 +185,6 @@ PlutoMatrix *isl_map_to_pluto_func(isl_map *map, int stmt_dim, int npar,
                                    PlutoContext *context);
 PlutoConstraints *pluto_hyperplane_get_negative_half_space(Hyperplane *h);
 PlutoConstraints *pluto_hyperplane_get_non_negative_half_space(Hyperplane *h);
-void pluto_constraints_remove_names_single(PlutoConstraints *cst);
-
-void pluto_constraints_remove_names_single(PlutoConstraints *cst);
 
 void pluto_constraints_cplex_print(FILE *fp, const PlutoConstraints *cst);
 PlutoConstraints *farkas_lemma_affine(const PlutoConstraints *dom,
