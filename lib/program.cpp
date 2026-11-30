@@ -1517,7 +1517,7 @@ int get_const_bound_difference(const PlutoConstraints *cnst, int depth) {
   _lcm = 1;
   for (unsigned r = 0; r < cst->nrows; r++) {
     if (cst->val[r][depth] != 0)
-      _lcm = lcm(_lcm, llabs(cst->val[r][depth]));
+      _lcm = pluto_lcm(_lcm, llabs(cst->val[r][depth]));
   }
   for (unsigned r = 0; r < cst->nrows; r++) {
     if (cst->val[r][depth] != 0) {
@@ -1923,7 +1923,7 @@ PlutoMatrix *pluto_stmt_get_remapping(const Stmt *stmt, int **divs) {
     for (unsigned k = i + 1; k < remap->nrows; k++) {
       if (remap->val[k][i] == 0)
         continue;
-      int64_t _lcm = lcm(remap->val[k][i], remap->val[i][i]);
+      int64_t _lcm = pluto_lcm(remap->val[k][i], remap->val[i][i]);
       int64_t factor1 = _lcm / remap->val[k][i];
       for (unsigned j = i; j < remap->ncols; j++) {
         remap->val[k][j] = remap->val[k][j] * factor1 -
@@ -1938,7 +1938,7 @@ PlutoMatrix *pluto_stmt_get_remapping(const Stmt *stmt, int **divs) {
     for (int k = i - 1; k >= 0; k--) {
       if (remap->val[k][i] == 0)
         continue;
-      int64_t _lcm = lcm(remap->val[k][i], remap->val[i][i]);
+      int64_t _lcm = pluto_lcm(remap->val[k][i], remap->val[i][i]);
       int64_t factor1 = _lcm / remap->val[k][i];
       for (unsigned j = 0; j < remap->ncols; j++) {
         remap->val[k][j] = remap->val[k][j] * (factor1)-remap->val[i][j] *
@@ -2004,7 +2004,7 @@ PlutoMatrix *pluto_get_new_access_func(const PlutoMatrix *acc, const Stmt *stmt,
   int _lcm = 1;
   for (unsigned r = 0; r < remap->nrows; r++) {
     assert(remap_divs[r] != 0);
-    _lcm = lcm(_lcm, remap_divs[r]);
+    _lcm = pluto_lcm(_lcm, remap_divs[r]);
   }
   for (unsigned r = 0; r < remap->nrows; r++) {
     for (unsigned c = 0; c < remap->ncols; c++) {

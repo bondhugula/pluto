@@ -76,7 +76,7 @@ PlutoConstraints **get_lin_ind_constraints(PlutoMatrix *mat, int *orthonum) {
     for (i = 1; i < ortho->nrows; i++) {
       if (ortho->val[i][j] == 0)
         break;
-      colgcd = gcd(colgcd, labs(ortho->val[i][j]));
+      colgcd = pluto_gcd(colgcd, labs(ortho->val[i][j]));
     }
     if (i == ortho->nrows) {
       if (colgcd > 1) {

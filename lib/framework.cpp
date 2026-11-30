@@ -785,7 +785,7 @@ PlutoConstraints **get_stmt_lin_ind_constraints(Stmt *stmt,
     for (i = 1; i < ortho->nrows; i++) {
       if (ortho->val[i][j] == 0)
         break;
-      colgcd = gcd(colgcd, abs(ortho->val[i][j]));
+      colgcd = pluto_gcd(colgcd, abs(ortho->val[i][j]));
     }
     if (i == ortho->nrows) {
       if (colgcd > 1) {

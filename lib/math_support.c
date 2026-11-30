@@ -337,7 +337,7 @@ void pluto_matrix_normalize_row(PlutoMatrix *mat, int pos) {
     for (j = 1; j < mat->ncols; j++) {
       if (mat->val[i][j] == 0)
         break;
-      rowgcd = gcd(rowgcd, llabs(mat->val[i][j]));
+      rowgcd = pluto_gcd(rowgcd, llabs(mat->val[i][j]));
     }
     if (i == mat->nrows) {
       if (rowgcd > 1) {
@@ -360,10 +360,12 @@ void gaussian_eliminate_var(PlutoMatrix *mat, int pos) {
         if (r2 == r)
           continue;
         if (mat->val[r2][pos] != 0) {
-          factor1 = lcm(llabs(mat->val[r][pos]), llabs(mat->val[r2][pos])) /
-                    mat->val[r2][pos];
-          factor2 = lcm(llabs(mat->val[r][pos]), llabs(mat->val[r2][pos])) /
-                    mat->val[r][pos];
+          factor1 =
+              pluto_lcm(llabs(mat->val[r][pos]), llabs(mat->val[r2][pos])) /
+              mat->val[r2][pos];
+          factor2 =
+              pluto_lcm(llabs(mat->val[r][pos]), llabs(mat->val[r2][pos])) /
+              mat->val[r][pos];
           for (c = 0; c < mat->ncols; c++) {
             mat->val[r2][c] =
                 mat->val[r2][c] * factor1 - mat->val[r][c] * factor2;
@@ -388,14 +390,14 @@ void gaussian_eliminate(PlutoMatrix *mat, int start, int num_elim) {
   }
 }
 
-int64_t lcm(int64_t a, int64_t b) {
+int64_t pluto_lcm(int64_t a, int64_t b) {
   if (a * b == 0)
     return 0;
-  return (a * b) / gcd(a, b);
+  return (a * b) / pluto_gcd(a, b);
 }
 
 /* Assuming both args are not zero */
-int64_t gcd(int64_t a, int64_t b) {
+int64_t pluto_gcd(int64_t a, int64_t b) {
   a = llabs(a);
   b = llabs(b);
 
@@ -406,7 +408,7 @@ int64_t gcd(int64_t a, int64_t b) {
   if (a == b)
     return a;
 
-  return ((a > b) ? gcd(a % b, b) : gcd(a, b % a));
+  return ((a > b) ? pluto_gcd(a % b, b) : pluto_gcd(a, b % a));
 }
 
 int64_t *min_lexical(int64_t *a, int64_t *b, int64_t num) {
@@ -469,7 +471,7 @@ PlutoMatrix *pluto_matrix_to_row_echelon(PlutoMatrix *mat) {
       for (k = r + 1; k < mat->nrows; k++) {
         if (mat->val[k][i] == 0)
           continue;
-        _lcm = lcm(mat->val[k][i], mat->val[r][i]);
+        _lcm = pluto_lcm(mat->val[k][i], mat->val[r][i]);
         factor1 = _lcm / mat->val[k][i];
         for (j = i; j < mat->ncols; j++) {
           mat->val[k][j] = mat->val[k][j] * factor1 -

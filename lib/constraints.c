@@ -400,7 +400,7 @@ void pluto_constraints_simplify(PlutoConstraints *const cst) {
     if (j < cst->ncols) {
       _gcd = PLABS(cst->val[i][j]);
       for (; j < cst->ncols; j++) {
-        _gcd = gcd(PLABS(cst->val[i][j]), _gcd);
+        _gcd = pluto_gcd(PLABS(cst->val[i][j]), _gcd);
       }
 
       /* Normalize by gcd */
@@ -546,10 +546,12 @@ void fourier_motzkin_eliminate(PlutoConstraints *cst, unsigned pos) {
             for (unsigned l = 0; l < cst->ncols; l++) {
               if (l != pos) {
                 newcst->val[p][q] =
-                    cst->val[j][l] * (lcm(cst->val[k][pos], -cst->val[j][pos]) /
-                                      (-cst->val[j][pos])) +
-                    cst->val[k][l] * (lcm(-cst->val[j][pos], cst->val[k][pos]) /
-                                      cst->val[k][pos]);
+                    cst->val[j][l] *
+                        (pluto_lcm(cst->val[k][pos], -cst->val[j][pos]) /
+                         (-cst->val[j][pos])) +
+                    cst->val[k][l] *
+                        (pluto_lcm(-cst->val[j][pos], cst->val[k][pos]) /
+                         cst->val[k][pos]);
                 q++;
               }
             }
@@ -1585,7 +1587,7 @@ void pluto_constraints_normalize_row(PlutoConstraints *cst, int pos) {
     for (j = 1; j < cst->ncols; j++) {
       if (cst->val[i][j] == 0)
         break;
-      rowgcd = gcd(rowgcd, labs(cst->val[i][j]));
+      rowgcd = pluto_gcd(rowgcd, labs(cst->val[i][j]));
     }
     if (i == cst->nrows) {
       if (rowgcd >= 2) {
@@ -2526,10 +2528,12 @@ void fourier_motzkin_eliminate_smart(PlutoConstraints *cst, unsigned pos) {
             for (l = 0; l < cst->ncols; l++) {
               if (l != pos) {
                 newcst->val[p][q] =
-                    cst->val[r][l] * (lcm(cst->val[k][pos], -cst->val[r][pos]) /
-                                      (-cst->val[r][pos])) +
-                    cst->val[k][l] * (lcm(-cst->val[r][pos], cst->val[k][pos]) /
-                                      cst->val[k][pos]);
+                    cst->val[r][l] *
+                        (pluto_lcm(cst->val[k][pos], -cst->val[r][pos]) /
+                         (-cst->val[r][pos])) +
+                    cst->val[k][l] *
+                        (pluto_lcm(-cst->val[r][pos], cst->val[k][pos]) /
+                         cst->val[k][pos]);
                 q++;
               }
             }
@@ -2585,14 +2589,14 @@ void pluto_constraints_gaussian_eliminate(PlutoConstraints *cst, int pos) {
     if (r2 == r || cst->val[r2][pos] == 0)
       continue;
     if (cst->val[r2][pos] >= 1) {
-      factor1 = lcm(llabs(cst->val[r][pos]), llabs(cst->val[r2][pos])) /
+      factor1 = pluto_lcm(llabs(cst->val[r][pos]), llabs(cst->val[r2][pos])) /
                 cst->val[r2][pos];
-      factor2 = lcm(llabs(cst->val[r][pos]), llabs(cst->val[r2][pos])) /
+      factor2 = pluto_lcm(llabs(cst->val[r][pos]), llabs(cst->val[r2][pos])) /
                 cst->val[r][pos];
     } else if (cst->val[r2][pos] <= -1) {
-      factor1 = -lcm(llabs(cst->val[r][pos]), llabs(cst->val[r2][pos])) /
+      factor1 = -pluto_lcm(llabs(cst->val[r][pos]), llabs(cst->val[r2][pos])) /
                 cst->val[r2][pos];
-      factor2 = -lcm(llabs(cst->val[r][pos]), llabs(cst->val[r2][pos])) /
+      factor2 = -pluto_lcm(llabs(cst->val[r][pos]), llabs(cst->val[r2][pos])) /
                 cst->val[r][pos];
     }
     for (c = 0; c < cst->ncols; c++) {
