@@ -16,7 +16,7 @@
 
 // Not replacing this with a forward declaration due to use of enum types
 // PlutoStmtType and PlutoHypType.
-#include "pluto.h"
+#include "pluto/pluto_internal.h"
 
 #include "isl/ctx.h"
 #include "isl/map_type.h"

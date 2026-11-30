@@ -19,10 +19,10 @@
 #include <string.h>
 
 #include "math_support.h"
-#include "pluto.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
-#include "program.h"
+#include "pluto/pluto_internal.h"
+#include "pluto/program.h"
 
 /// Number of registers defined in the ISA. This is used in heuristics that
 /// determine whether the unroll jam of a loop is profitable.

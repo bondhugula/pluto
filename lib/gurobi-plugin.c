@@ -20,9 +20,9 @@
 #include <stdlib.h>
 
 #include "constraints.h"
-#include "pluto.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
+#include "pluto/pluto_internal.h"
 
 /* The file provides an interface to solve Pluto's constraints with Gurobi as
  * the (I)LP solver. The file contains routines that create an (I)LP problem

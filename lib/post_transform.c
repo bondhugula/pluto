@@ -13,6 +13,7 @@
 
 #include <assert.h>
 #include <limits.h>
+#include <osl/extensions/loop.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,7 +23,7 @@
 #include "math_support.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
-#include "program.h"
+#include "pluto/program.h"
 #include "transforms.h"
 
 /// Used to determine if an access has a short stride. This is used to favour

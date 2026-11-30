@@ -21,7 +21,7 @@
 #include "math_support.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
-#include "program.h"
+#include "pluto/program.h"
 
 /// Sink statement (domain); depth: 0-indexed.
 void pluto_sink_statement(Stmt *stmt, unsigned depth, int val,

@@ -22,10 +22,10 @@
 #include "ddg.h"
 #include "isl_support.h"
 #include "math_support.h"
-#include "pluto.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
-#include "program.h"
+#include "pluto/pluto_internal.h"
+#include "pluto/program.h"
 
 #include "isl/ctx.h"
 #include "isl/mat.h"

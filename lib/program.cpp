@@ -28,7 +28,7 @@
 #include "math_support.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
-#include "program.h"
+#include "pluto/program.h"
 
 #include "isl/aff.h"
 #include "isl/flow.h"
