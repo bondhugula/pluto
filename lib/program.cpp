@@ -752,8 +752,6 @@ PlutoProg *pluto_prog_alloc(PlutoContext *context) {
 
   prog->globcst = NULL;
 
-  prog->num_parameterized_loops = -1;
-
   prog->cst_solve_time = 0.0;
   prog->cst_const_time = 0.0;
   prog->scaling_cst_sol_time = 0.0;
@@ -1623,14 +1621,6 @@ int pluto_transformations_full_ranked(PlutoProg *prog) {
 
   return 1;
 }
-
-struct acc_info {
-  char *prefix;
-  int acc_num;
-  isl_union_map **new_maps;
-  isl_union_map **schedule;
-  isl_map *base_schedule;
-};
 
 /*
  * Return clone of a statement

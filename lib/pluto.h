@@ -58,15 +58,11 @@ typedef struct pluto_matrix PlutoMatrix;
     }                                                                          \
   }
 
-#define MAX_TILING_LEVELS 2
-
 /// The default tile size to use for the first level of tiling.
 #define DEFAULT_FIRST_LEVEL_TILE_SIZE 32
 
 /// The ratio / multiplying factor to use for the second level of tile size.
 #define DEFAULT_SECOND_LEVEL_TILE_SIZE_RATIO 8
-
-#define PI_TABLE_SIZE 256
 
 #define CST_WIDTH (npar + 1 + nstmts * (nvar + 1) + 1)
 
@@ -199,9 +195,6 @@ struct statement {
   /* ID of the domain parallel loop that the statement belongs to */
   int ploop_id;
 
-  /* Compute statement associated with distmem copy/sigma stmt */
-  const struct statement *parent_compute_stmt;
-
   /* Intra statement depndence constraints.  Used to construct the fusion
    * conflict graph */
   PlutoConstraints *intra_stmt_dep_cst;
@@ -209,11 +202,6 @@ struct statement {
   struct pet_stmt *pstmt;
 };
 typedef struct statement Stmt;
-
-struct stmt_access_pair {
-  PlutoAccess *acc;
-  Stmt *stmt;
-};
 
 /// Pluto dependence type.
 enum depType {
@@ -265,10 +253,6 @@ struct dependence {
 
   /* Has this dependence been satisfied? */
   bool satisfied;
-
-  /* Does this dependence need to be skipped? Set to true during variable
-   * liberalization */
-  bool skipdep;
 
   /* Level at which this dependence is completely satisfied (when doing
    * conservative computation) or level *by* which the dependence is
@@ -384,18 +368,9 @@ struct plutoProg {
   /* Temp autotransform data */
   PlutoConstraints *globcst;
 
-  /* Hyperplane that was replaced in case concurrent start
-   * had been found*/
-  int evicted_hyp_pos;
-
   // If concurrent start is found.
   bool is_diamond_tiled;
 
-  /* number of outermost parallel dimensions to be parameterized */
-  /* used by dynschedule */
-  int num_parameterized_loops;
-
-  int num_stmts_to_be_coloured;
   // Boolean Array indicating whether a dimension is scaled
   int *scaled_dims;
 
@@ -433,29 +408,9 @@ typedef struct pLoop {
   unsigned nstmts;
 } Ploop;
 
-struct pluto_dep_list {
-  Dep *dep;
-  struct pluto_dep_list *next;
-};
-typedef struct pluto_dep_list PlutoDepList;
-
 #if defined(__cplusplus)
 extern "C" {
 #endif
-
-struct pluto_dep_list_list {
-  PlutoDepList *dep_list;
-  struct pluto_dep_list_list *next;
-};
-typedef struct pluto_dep_list_list PlutoDepListList;
-
-struct pluto_constraints_list {
-  PlutoConstraints *constraints;
-  PlutoDepList *deps;
-  struct pluto_constraints_list *next;
-};
-
-typedef struct pluto_constraints_list PlutoConstraintsList;
 
 typedef struct band {
   /* Root loop of this band */
