@@ -184,7 +184,8 @@ isl_basic_map_from_pluto_constraints(isl_ctx *ctx, const PlutoConstraints *cst,
     }
 
     for (unsigned j = 0; j < cst->ncols; ++j) {
-      *m = isl_mat_set_element_si(*m, row, j, cst->val[i][j]);
+      isl_val *v = isl_val_int_from_si(ctx, cst->val[i][j]);
+      *m = isl_mat_set_element_val(*m, row, j, v);
     }
   }
 
