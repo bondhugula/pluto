@@ -8,6 +8,8 @@
 #include <cassert>
 #include <math.h>
 #include <set>
+#include <stdio.h>
+#include <stdlib.h>
 #include <sys/time.h>
 #include <vector>
 

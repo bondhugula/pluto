@@ -12,12 +12,11 @@
 #include <assert.h>
 #include <limits.h>
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <sys/time.h>
-#include <unistd.h>
 
 #include "constraints.h"
 #include "math_support.h"
@@ -26,6 +25,8 @@
 #include "pluto/pluto.h"
 
 #include "piplib/piplib64.h"
+#include "isl/ctx.h"
+#include "isl/set.h"
 
 #define UB 0
 #define LB 1

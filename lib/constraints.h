@@ -16,7 +16,12 @@
 #include <glpk.h>
 #endif
 
-#include "isl/set.h"
+#include <stdint.h>
+#include <stdio.h>
+
+#include "isl/ctx.h"
+#include "isl/map_type.h"
+#include "isl/set_type.h"
 
 typedef struct pluto_matrix PlutoMatrix;
 typedef struct plutoContext PlutoContext;

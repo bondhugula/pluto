@@ -14,9 +14,13 @@
 
 // Not replacing this with a forward declaration due to use of enum types
 // PlutoStmtType and PlutoHypType.
+#include <stdio.h>
+
 #include "pluto.h"
-#include "isl/map.h"
-#include "isl/union_map.h"
+
+#include "isl/ctx.h"
+#include "isl/map_type.h"
+#include "isl/union_map_type.h"
 
 #if defined(__cplusplus)
 extern "C" {

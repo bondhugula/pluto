@@ -15,7 +15,9 @@
 #include "isl/aff_type.h"
 #include "isl/ctx.h"
 #include "isl/map_type.h"
-#include "isl/set.h"
+#include "isl/mat.h"
+#include "isl/set_type.h"
+#include "isl/val_type.h"
 
 typedef struct pluto_matrix PlutoMatrix;
 typedef struct plutoContext PlutoContext;
