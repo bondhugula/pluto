@@ -181,6 +181,55 @@ void test6_diamond_tiling_with_scalar_dimension(PlutoContext *context) {
   run_test_and_cleanup(domains_str, deps_str, context, ctx);
 }
 
+// Same input as TEST CASE 1, but driving the PlutoProg-level API directly.
+// CHECK-LABEL: *** TEST CASE test_prog_api ***
+// CHECK: T(S1): (i0, 0, 0)
+// CHECK: T(S2): (i0, 1, i1)
+// CHECK: T(S3): (i0, 2, 0)
+// CHECK: remapping: 3 statements
+void test_prog_api(PlutoContext *context) {
+  printf("\n\n*** TEST CASE test_prog_api ***\n\n");
+
+  isl_ctx *ctx = isl_ctx_alloc();
+  isl_union_set *domains = isl_union_set_read_from_str(
+      ctx, "[n] -> {S_1[i0, i1] : i0 >= 0 and i0 <= 99 and i1 >= 0 and i1 <= "
+           "99; S_0[i0] : i0 >= 0 and i0 <= 99; S_2[i0] : i0 >= 0 and i0 <= 99 "
+           "}");
+  isl_union_map *deps = isl_union_map_read_from_str(
+      ctx, "[n] -> {S_1[i0, 99] -> S_0[1 + i0] : i0 >= 0 and i0 <= 98; S_1[i0, "
+           "i1] -> S_1[i0, 1 + i1] : i0 >= 0 and i0 <= 99 and i1 >= 0 and i1 "
+           "<= 98; S_1[i0, 99] -> S_1[1 + i0, 0] : i0 >= 0 and i0 <= 98; "
+           "S_0[i0] -> S_1[i0, 0] : i0 >= 0 and i0 <= 99; S_2[i0] -> S_1[1 + "
+           "i0, 0] : i0 >= 0 and i0 <= 98; S_0[i0] -> S_2[i0] : i0 >= 0 and i0 "
+           "<= 99; S_1[i0, 99] -> S_2[i0] : i0 >= 0 and i0 <= 99 }");
+  isl_space *space = isl_union_set_get_space(domains);
+
+  if (!pluto_options_validate(context->options)) {
+    printf("Invalid options!\n");
+  }
+
+  PlutoProg *prog = pluto_prog_from_isl_domains_dependences(domains, deps,
+                                                            NULL, NULL, context);
+  if (pluto_schedule_prog(prog)) {
+    printf("Scheduling failed!\n");
+  }
+
+  isl_union_map *schedules = pluto_schedules_to_isl(prog, space);
+  isl_printer *printer = isl_printer_to_file(ctx, stdout);
+  printer = isl_printer_print_union_map(printer, schedules);
+  printf("\n");
+  isl_printer_free(printer);
+  isl_union_map_free(schedules);
+
+  Remapping remapping;
+  pluto_get_remapping(prog, &remapping);
+  printf("remapping: %u statements\n", remapping.nstmts);
+  pluto_remapping_free(remapping);
+
+  pluto_prog_free(prog);
+  isl_ctx_free(ctx);
+}
+
 // CHECK-LABEL: *** TEST CASE test_lib_pluto_schedule ***
 // CHECK: T(S1): (1, i0, i1, 0)
 // CHECK: T(S2): (0, i0, i2, i1)
@@ -238,6 +287,7 @@ int main() {
   test4(context);
   test5(context);
   test6_diamond_tiling_with_scalar_dimension(context);
+  test_prog_api(context);
 
   options->tile = 0;
   options->diamondtile = 0;
