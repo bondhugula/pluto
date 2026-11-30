@@ -11,6 +11,7 @@
  */
 #include <assert.h>
 #include <gmp.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -133,8 +134,6 @@ long long isl_val_get_num_ll(__isl_keep isl_val *v) {
   int sign;
   long long result;
 
-  mpz_init(tmp);
-
   if (!v)
     return 0;
   if (!isl_val_is_rat(v))
@@ -150,12 +149,12 @@ long long isl_val_get_num_ll(__isl_keep isl_val *v) {
     sign = mpz_sgn(z);
     mpz_clear(z);
 
-    /* 2^63-1 is the largest positive signed number for 64-bit */
-    /* -2^63 is the largest negative signed number for 64-bit */
-    return sign ? (long long)((1ULL << 63) - 1) : (long long)((1ULL << 63));
+    /* 2^63-1 is the largest signed 64-bit number and -2^63 the smallest. */
+    return sign > 0 ? LLONG_MAX : LLONG_MIN;
   }
 
-  /* tmp = (lower 64 bits of r) */
+  /* tmp = (lower 64 bits of z) */
+  mpz_init(tmp);
   mpz_mod_2exp(tmp, z, 64);
   mpz_clear(z);
 
