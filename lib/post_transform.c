@@ -22,7 +22,7 @@
 #include "math_support.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
-#include "pluto/program.h"
+#include "program.h"
 #include "transforms.h"
 
 /// Used to determine if an access has a short stride.  This is used to favour

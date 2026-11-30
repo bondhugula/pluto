@@ -43,19 +43,16 @@ libpluto_la_SOURCES = \
 		      framework.cpp \
 		      framework-dfp.c \
 		      gurobi-plugin.c \
-			  pluto_internal.h \
-			  program.h \
 		      isl_support.c \
 		      isl_support.h \
 		      iss.c \
 		      libpluto_dummy.c \
 		      math_support.c \
 		      math_support.h \
-			  osl_pluto.c \
-			  osl_pluto.h \
+		      osl_pluto.c \
 		      pluto.c \
 		      plutolib.c \
-		      pluto.h \
+		      pluto_internal.h \
 		      polyloop.c \
 		      post_transform.c \
 		      post_transform.h \

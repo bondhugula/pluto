@@ -24,8 +24,8 @@
 #include "pluto/matrix.h"
 #include "pluto/osl_pluto.h"
 #include "pluto/pluto.h"
-#include "pluto/pluto_internal.h"
-#include "pluto/program.h"
+#include "pluto_internal.h"
+#include "program.h"
 
 static double rtclock() {
   struct timeval Tp;
@@ -308,9 +308,9 @@ static isl_stat stmt_filter(__isl_take isl_map *map, void *user) {
 
 /// Get schedules in ISL format from PlutoProg's transformations.
 // TODO: remove the need from isl_space argument.
-static __isl_give isl_union_map *
-pluto_schedules_to_isl(PlutoProg *prog, __isl_take isl_space *space,
-                       isl_ctx *ctx) {
+__isl_give isl_union_map *pluto_schedules_to_isl(PlutoProg *prog,
+                                                 __isl_take isl_space *space) {
+  isl_ctx *ctx = isl_space_get_ctx(space);
   /* Construct isl_union_map for pluto schedules */
   isl_union_map *schedules = isl_union_map_empty(isl_space_copy(space));
   for (int i = 0; i < prog->nstmts; i++) {
@@ -345,9 +345,9 @@ pluto_schedules_to_isl(PlutoProg *prog, __isl_take isl_space *space,
 /// Construct PlutoProg given domains and dependences in ISL structures.
 /// `reads' and `writes' are optional. PlutoAccesses are constructed when they
 /// are not set to NULL.
-static PlutoProg *pluto_prog_from_isl_domains_dependences(
+PlutoProg *pluto_prog_from_isl_domains_dependences(
     __isl_take isl_union_set *domains, __isl_take isl_union_map *dependences,
-    __isl_take __isl_take isl_union_map *reads, isl_union_map *writes,
+    __isl_take isl_union_map *reads, __isl_take isl_union_map *writes,
     PlutoContext *context) {
   PlutoProg *prog = pluto_prog_alloc(context);
 
@@ -394,9 +394,9 @@ static PlutoProg *pluto_prog_from_isl_domains_dependences(
       isl_union_map_free(reads_s);
       isl_union_map_free(writes_s);
     }
-    isl_union_map_free(reads);
-    isl_union_map_free(writes);
   }
+  isl_union_map_free(reads);
+  isl_union_map_free(writes);
 
   prog->ndeps = 0;
   isl_union_map_foreach_map(dependences, &isl_map_count, &prog->ndeps);
@@ -430,7 +430,6 @@ __isl_give isl_union_map *pluto_transform(__isl_take isl_union_set *domains,
     return NULL;
   }
 
-  isl_ctx *ctx = isl_union_set_get_ctx(domains);
   isl_space *space = isl_union_set_get_space(domains);
 
   PlutoProg *prog = pluto_prog_from_isl_domains_dependences(
@@ -452,7 +451,7 @@ __isl_give isl_union_map *pluto_transform(__isl_take isl_union_set *domains,
     return NULL;
   }
 
-  isl_union_map *schedules = pluto_schedules_to_isl(prog, space, ctx);
+  isl_union_map *schedules = pluto_schedules_to_isl(prog, space);
 
   pluto_prog_free(prog);
 
@@ -490,10 +489,9 @@ __isl_give isl_union_map *pluto_schedule(__isl_take isl_union_map *schedules,
 }
 
 /// Construct a remapping matrix for the transformations in prog's statements
-/// and return that.
-static Remapping *pluto_get_remapping(PlutoProg *prog) {
+/// and store it in `remapping'.
+void pluto_get_remapping(PlutoProg *prog, Remapping *remapping) {
   PlutoContext *context = prog->context;
-  Remapping *remapping = (Remapping *)malloc(sizeof(Remapping));
   remapping->nstmts = prog->nstmts;
   remapping->stmt_inv_matrices =
       (PlutoMatrix **)malloc(sizeof(PlutoMatrix *) * prog->nstmts);
@@ -505,7 +503,6 @@ static Remapping *pluto_get_remapping(PlutoProg *prog) {
     IF_DEBUG(printf("[libpluto] Statement %d Id- %d\n", i, prog->stmts[i]->id));
     IF_DEBUG(pluto_matrix_print(stdout, remapping->stmt_inv_matrices[i]));
   }
-  return remapping;
 }
 
 static Remapping *
@@ -534,7 +531,8 @@ pluto_schedule_and_get_remapping(__isl_take isl_union_set *domains,
     return NULL;
   }
 
-  Remapping *remapping = pluto_get_remapping(prog);
+  Remapping *remapping = (Remapping *)malloc(sizeof(Remapping));
+  pluto_get_remapping(prog, remapping);
   pluto_prog_free(prog);
   return remapping;
 }
@@ -551,7 +549,6 @@ __isl_give isl_union_map *pluto_parallel_schedule_with_remapping(
     return NULL;
   }
 
-  isl_ctx *ctx = isl_union_set_get_ctx(domains);
   isl_space *space = isl_union_set_get_space(domains);
 
   PlutoProg *prog = pluto_prog_from_isl_domains_dependences(
@@ -563,6 +560,7 @@ __isl_give isl_union_map *pluto_parallel_schedule_with_remapping(
   if (pluto_schedule_prog(prog)) {
     /* Failure */
     pluto_prog_free(prog);
+    isl_space_free(space);
 
     if (!context->options->silent) {
       printf("[libpluto] failure, returning NULL schedules\n");
@@ -570,13 +568,13 @@ __isl_give isl_union_map *pluto_parallel_schedule_with_remapping(
     return NULL;
   }
 
-  Remapping *remapping = pluto_get_remapping(prog);
+  Remapping *remapping = (Remapping *)malloc(sizeof(Remapping));
+  pluto_get_remapping(prog, remapping);
   *remap = remapping;
 
-  isl_union_map *schedules = pluto_schedules_to_isl(prog, space, ctx);
+  isl_union_map *schedules = pluto_schedules_to_isl(prog, space);
 
   pluto_prog_free(prog);
-  isl_space_free(space);
 
   return schedules;
 }

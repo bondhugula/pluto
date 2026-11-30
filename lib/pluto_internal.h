@@ -715,8 +715,6 @@ void populate_scaling_csr_matrices_for_pluto_program(int ***index,
 PlutoMatrix *construct_cplex_objective(const PlutoConstraints *cst,
                                        const PlutoProg *prog);
 
-int pluto_schedule_prog(PlutoProg *prog);
-
 #ifdef GLPK
 Graph *build_fusion_conflict_graph(PlutoProg *prog, int *colour, int num_nodes,
                                    int current_colour);

@@ -17,7 +17,7 @@
 #include "math_support.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
-#include "pluto/pluto_internal.h"
+#include "pluto_internal.h"
 
 /* Allocate a graph */
 Graph *graph_alloc(int nVertices, PlutoContext *context) {

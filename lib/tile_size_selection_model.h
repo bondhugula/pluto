@@ -1,4 +1,4 @@
-#include "pluto/pluto_internal.h"
+#include "pluto_internal.h"
 #ifndef TILESIZESELECTIONMODEL_H
 #define TILESIZESELECTIONMODEL_H
 
