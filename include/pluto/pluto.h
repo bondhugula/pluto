@@ -306,6 +306,8 @@ void pluto_remapping_free(Remapping remapping);
 /// Free the string stored in schedules_str_buffer_ptr.
 void pluto_schedules_strbuf_free(char *schedules_str_buffer);
 
+bool pluto_options_validate(PlutoOptions *options);
+
 #if defined(__cplusplus)
 }
 #endif
