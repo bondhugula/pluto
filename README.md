@@ -137,6 +137,34 @@ build with.
 already installed isl. By default, the version of isl bundled with Pluto will be
 used.
 
+**Using Nix**
+
+A Nix flake (needs flakes enabled) provides a package and a development shell
+with all build dependencies (LLVM/Clang 15, GMP, autotools, FileCheck). Nix
+fetches git submodules recursively, so check out the nested submodules too:
+
+```shell
+git clone git@github.com:bondhugula/pluto.git
+cd pluto/
+git submodule update --init --recursive
+nix build            # result/bin/polycc, result/bin/pluto
+nix run . -- test/matmul.c -o matmul.par.c   # runs polycc
+```
+
+To work on Pluto, enter the development shell (or use direnv's `use flake`) and
+build as usual:
+
+```shell
+nix develop
+./autogen.sh
+./configure
+make -j 32
+make check-pluto
+```
+
+Inside the shell, `--with-clang-prefix` is not needed: pet finds the clang and
+libc headers through the shell's environment.
+
 `polycc` is the wrapper script around src/pluto (core transformer) and all other
 components. `polycc` runs all of these in sequence on an input C program (with
 the section to parallelize/optimize marked) and is what a user should use on
