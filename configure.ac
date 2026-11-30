@@ -39,6 +39,21 @@ case $srcdir in
     ;;
 esac
 
+dnl check for some compiler characteristics
+dnl MC_CHECK_GUIDING_DECLS
+AC_SUBST(GUIDING_DECLS)
+
+dnl Determine a C compiler to use
+AC_PROG_CC
+
+LT_INIT
+AC_PROG_SED
+
+dnl check for typedefs, structures, compiler features
+AC_C_CONST
+
+AC_CHECK_HEADERS(math.h stdlib.h stdio.h assert.h string.h)
+
 if test -n "${CXXFLAGS}"; then
   user_set_cxxflags=yes
 fi
@@ -53,15 +68,11 @@ fi
 if test -n "${CFLAGS}"; then
   user_set_cflags=yes
 fi
-dnl Determine a C compiler to use
-AC_PROG_CC
 
 if test X$user_set_cflags != Xyes; then
   CFLAGS="-Wall"
 fi
 
-LT_INIT
-AC_PROG_SED
 
 debug="false"
 dnl debugging flag
@@ -76,34 +87,58 @@ if test x$debug = x"true"; then
     CFLAGS="$CFLAGS -g -O0"
 fi
 
-dnl check for some compiler characteristics
-dnl MC_CHECK_GUIDING_DECLS
-AC_SUBST(GUIDING_DECLS)
+build_polycc="yes"
+AC_ARG_ENABLE(polycc,
+       [AS_HELP_STRING([--enable-polycc],
+              [Enable pluto command-line interface polycc])],
+        [case "${enableval}" in
+         yes) build_polycc="yes" ;;
+         no)  build_polycc="no" ;;
+         *)   AC_MSG_ERROR([Invalid value for --enable-polycc: ${enableval}]) ;;
+         esac])
 
-dnl check for typedefs, structures, compiler features
-AC_C_CONST
+AM_CONDITIONAL(BUILD_POLYCC, test x$build_polycc = xyes)
 
-AC_CHECK_HEADERS(math.h stdlib.h stdio.h assert.h string.h)
+
+AC_SUBST(ISL_INCLUDE)
+AC_SUBST(ISL_LDFLAGS)
+AC_SUBST(ISL_LIBADD)
+
+dnl Provide --with-isl-prefix
+AC_ARG_WITH(isl-prefix,
+            AS_HELP_STRING([--with-isl-prefix=DIR],[DIR location where isl is installed]),
+              [isl_prefix=$withval;
+               ISL_INCLUDE="-I$withval/include";
+               ISL_LDFLAGS="-L$withval/lib";
+               ISL_LIBADD="$withval/lib/libisl.la";
+               external_isl=true
+               ],
+              [external_isl=false])
+AM_CONDITIONAL(EXTERNAL_ISL, test x$external_isl = xtrue)
+
 
 dnl set BUILD_DIR to build directory
 BUILD_DIR=`pwd`
 AC_SUBST(BUILD_DIR)
 
 dnl Offer --with-clang-prefix
-AC_ARG_WITH(clang-prefix,
-    AS_HELP_STRING([--with-clang-prefix=DIR],[DIR location of clang install]),
-    [
-        CLANG_PREFIX="$withval";
-        external_clang=true
-    ],
-    [external_clang=false]
-)
-
-AM_CONDITIONAL(EXTERNAL_CLANG, test x$external_clang = xtrue)
-
+dnl no need for clang if only libpluto is being built
+if test x$build_polycc = x"yes"; then
+  AC_ARG_WITH(clang-prefix,
+      AS_HELP_STRING([--with-clang-prefix=DIR],[DIR location of clang install]),
+      [
+          CLANG_PREFIX="$withval";
+          external_clang=true
+      ],
+      [external_clang=false]
+  )
+dnl Polycc is not available if building only libpluto so the test.sh script cannot work
+dnl Therefore we don't need FileCheck
 dnl TODO: check for FileCheck at other places.
 AC_CHECK_PROG(FILECHECK,FileCheck,yes,no,"$CLANG_PREFIX/bin:$PATH:/usr/lib64/llvm")
 AS_IF([test x"$FILECHECK" != x"yes"], [AC_MSG_ERROR([Please install LLVM FileCheck before configuring.])])
+fi
+
 
 glpk="false"
 dnl glpk flag
@@ -193,7 +228,6 @@ else
                                              ])
 fi
 
-
 dnl clan, candl, piplib, cloog are all configured with 64-bit data type support
 dnl NOTE: configuring these 64-bit data type support has nothing to do with arch
 dnl being 32-bit/64-bit
@@ -226,24 +260,6 @@ configureopts="--with-gmp=system \
  $REL_SRCDIR_PREFIX/openscop/configure ${configureopts} ${archopts}
  )
 
-
-dnl Configuring Clan-osl
-echo ""
-echo "=========================="
-echo "Configuring Clan"
-echo "=========================="
-configureopts="--prefix=$prefix \
---with-osl=build \
---with-osl-builddir=../openscop"
-(mkdir -p clan
- cd clan/
- $REL_SRCDIR_PREFIX/clan/configure ${configureopts} ${archopts}
- )
-
-dnl check if clan configure failed
-AC_CHECK_FILE([clan/Makefile], [], [AC_MSG_ERROR([configure in clan/ failed])])
-
-
 dnl Configuring Candl-osl
 dnl can't enable the gmp version without modifying
 dnl the precision the is used elsewhere in pluto
@@ -264,38 +280,10 @@ configureopts="--enable-llint-version \
  )
 
 
-dnl Configuring polylib
-echo ""
-echo "======================"
-echo "Configuring polylib"
-echo "======================"
-configureopts="--enable-longlongint-lib \
---prefix=$prefix"
-(mkdir -p polylib
- cd polylib/
- $REL_SRCDIR_PREFIX/polylib/configure ${configureopts}
-)
-
-AC_SUBST(ISL_INCLUDE)
-AC_SUBST(ISL_LDFLAGS)
-AC_SUBST(ISL_LIBADD)
-
-dnl Provide --with-isl-prefix
-AC_ARG_WITH(isl-prefix,
-            AS_HELP_STRING([--with-isl-prefix=DIR],[DIR location where isl is installed]),
-              [isl_prefix=$withval;
-               ISL_INCLUDE="-I$withval/include";
-               ISL_LDFLAGS="-L$withval/lib";
-               ISL_LIBADD="$withval/lib/libisl.la";
-               external_isl=true
-               ],
-              [external_isl=false])
-AM_CONDITIONAL(EXTERNAL_ISL, test x$external_isl = xtrue)
-
-if test x$external_isl = xfalse; then
 dnl Configuring isl
 dnl the current isl submodule still supports the piplib
 dnl options, but the trunk of isl doesn't
+if test x$external_isl = xfalse; then
 echo ""
 echo "======================"
 echo "Configuring isl"
@@ -310,6 +298,35 @@ configureopts="--with-gmp=system \
 )
 fi
 
+if test x$build_polycc = x"yes"; then
+dnl Configuring polylib
+echo ""
+echo "======================"
+echo "Configuring polylib"
+echo "======================"
+configureopts="--enable-longlongint-lib \
+--prefix=$prefix"
+(mkdir -p polylib
+ cd polylib/
+ $REL_SRCDIR_PREFIX/polylib/configure ${configureopts}
+)
+
+dnl Configuring Clan-osl
+echo ""
+echo "=========================="
+echo "Configuring Clan"
+echo "=========================="
+configureopts="--prefix=$prefix \
+--with-osl=build \
+--with-osl-builddir=../openscop"
+(mkdir -p clan
+ cd clan/
+ $REL_SRCDIR_PREFIX/clan/configure ${configureopts} ${archopts}
+ )
+
+dnl check if clan configure failed
+AC_CHECK_FILE([clan/Makefile], [], [AC_MSG_ERROR([configure in clan/ failed])])
+
 dnl Configure PET
 echo -e "\n=========================="
 echo "Configuring PET"
@@ -323,7 +340,6 @@ fi
 
 (mkdir -p pet
  cd pet && $REL_SRCDIR_PREFIX/pet/configure ${configureopts})
-
 dnl check if pet configure had failed
 AC_CHECK_FILE([pet/Makefile], [], [AC_MSG_ERROR([configure in pet/ failed])])
 
@@ -349,10 +365,13 @@ configureopts="--with-isl=system \
 --with-osl-builddir=../openscop \
 --prefix=$prefix"
 fi
+
 (mkdir -p cloog-isl
  cd cloog-isl/
  $REL_SRCDIR_PREFIX/cloog-isl/configure ${configureopts} ${archopts}
  )
+
+fi
 
 AC_PATH_PROGS(BASH, bash)
 
@@ -374,4 +393,9 @@ echo "  *-----------------------------------------------*/"
 echo "Your system is ready to compile PLUTO"
 echo "Run 'make' next to compile"
 echo "Then, run 'make check-pluto' to check if everything is working correctly"
-echo "Use polycc (see README)"
+if test x$build_polycc = x"yes"; then
+  echo "Use polycc (see README)"
+  else
+  echo "polycc is not built. Use the libpluto library"
+  echo "Use the --enable-polycc option to build the cli polycc"
+fi

@@ -16,10 +16,14 @@ endif
 bin_PROGRAMS = pluto
 
 pluto_SOURCES = \
+      ast_transform.h \
+      ast_transform.c \
 		constraints_polylib.c \
 		constraints_polylib.h \
 		main.cpp \
 		pet_to_pluto.cpp \
+      pluto_codegen_if.h \
+      pluto_codegen_if.c \
 		version.h
 
 pluto_CXXFLAGS = $(OPT_FLAGS) $(DEBUG_FLAGS) \
@@ -48,12 +52,9 @@ pluto_LDFLAGS = -static
 # libpet needs to come later after libisl so that the right isl is linked.
 pluto_LDADD =  \
    ../cloog-isl/libcloog-isl.la \
-   ../polylib/libpolylib64.la \
    ../clan/libclan.la \
-   ../candl/libcandl.la \
-   ../openscop/libosl.la \
    ../lib/libpluto.la \
+   ../polylib/libpolylib64.la \
    $(ISL_LIBADD) \
-   ../piplib/libpiplib_dp.la \
    ../pet/libpet.la \
    -lm

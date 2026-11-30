@@ -16,14 +16,25 @@ ISL_INCLUDE += -I$(top_srcdir)/isl/include -I$(top_builddir)/isl/include
 ISL_LIBADD += $(top_builddir)/isl/libisl.la
 endif
 
-SUBDIRS = piplib $(MAY_ISL) polylib openscop cloog-isl clan candl pet lib tool
+if BUILD_POLYCC
+MAY_PLUTO_TOOL = polylib cloog-isl clan pet tool
+else
+MAY_PLUTO_TOOL = 
+endif
+
+SUBDIRS = piplib $(MAY_ISL) openscop candl lib $(MAY_PLUTO_TOOL)
 
 ACLOCAL_AMFLAGS = -I m4
 
 dist-hook:
 	rm -rf `find $(distdir)/doc -name CVS`
 
+if BUILD_POLYCC
 bin_SCRIPTS = polycc getversion.sh
+else
+bin_SCRIPTS = getversion.sh
+endif
+
 CLEANFILES = $(bin_SCRIPTS) parsetab.py test_libpluto unit_tests
 EXTRA_DIST = polycc.sh.in  examples test
 
@@ -34,6 +45,7 @@ pkginclude_HEADERS = \
 	include/pluto/matrix.h \
 	include/pluto/osl_pluto.h
 
+if BUILD_POLYCC
 polycc: polycc.sh
 	echo "#! " $(BASH) > polycc
 	cat polycc.sh >> polycc
@@ -54,6 +66,7 @@ bindir:
 binit:
 	cp -f tool/pluto bin/
 	cp -r polycc bin/
+endif
 
 pclean:
 	$(MAKE) -C lib clean
@@ -71,13 +84,12 @@ force:
 libpluto: force
 	$(MAKE) $(MFLAGS) -C lib libpluto.la
 
+if BUILD_POLYCC
 pluto: libpluto
 	$(MAKE) $(MFLAGS) -C tool pluto
 
-check-pluto: PHONY
-
-PHONY: pluto polycc test_libpluto unit_tests
-	./test.sh
+check-pluto: polycc test_libpluto unit_tests test.sh
+	$(BASH) ./test.sh
 
 test-alt: polycc pluto
 	./test-alt.sh --silent --notile --noparallel
@@ -90,3 +102,8 @@ test-alt: polycc pluto
 	./test-alt.sh --silent --maxfuse --cloogsh --nocloogbacktrack
 	./test-alt.sh --silent --nofuse
 	./test-alt.sh --silent --iss
+else
+check-pluto: test_libpluto unit_tests
+	$(BASH) test/test_libpluto.sh
+	$(BASH) unit_tests
+endif
