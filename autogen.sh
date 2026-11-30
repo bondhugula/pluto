@@ -9,18 +9,24 @@ export BASE=`pwd`
 echo -e "\n*** Running autotools on pluto ***"
 autoreconf -vi
 
-echo -e "\n*** Running autotools on isl ***"
-(cd isl; ./autogen.sh)
+if test -f isl/autogen.sh; then
+  echo -e "\n*** Running autotools on isl ***"
+  (cd isl; ./autogen.sh)
+fi
 
-echo -e "\n*** Running autotools on cloog-isl ***"
-cd cloog-isl
-./autogen.sh
-cd ..
+if test -f cloog-isl/autogen.sh; then
+  echo -e "\n*** Running autotools on cloog-isl ***"
+  cd cloog-isl
+  ./autogen.sh
+  cd ..
+fi
 
-echo -e "\n*** Running autotools on piplib ***"
-cd piplib
-./autogen.sh
-cd ..
+if test -f piplib/autogen.sh; then
+  echo -e "\n*** Running autotools on piplib ***"
+  cd piplib
+  ./autogen.sh
+  cd ..
+fi
 
 echo -e "\n*** Running autotools on polylib ***"
 cd polylib
@@ -38,11 +44,15 @@ autoreconf -vi
 cd ..
 
 echo -e "\n*** Running autotools on clan ***"
-cd clan
-./autogen.sh
-cd ..
+if test -f clan/autogen.sh; then
+  cd clan
+  ./autogen.sh
+  cd ..
+fi
 
-echo -e "\n*** Running autotools on pet ***"
-(cd pet && ./autogen.sh)
+if test -f pet/autogen.sh; then
+  echo -e "\n*** Running autotools on pet ***"
+  (cd pet && ./autogen.sh)
+fi
 
 cd ..
