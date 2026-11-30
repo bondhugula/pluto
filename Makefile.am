@@ -16,7 +16,7 @@ ISL_INCLUDE += -I$(top_srcdir)/isl/include -I$(top_builddir)/isl/include
 ISL_LIBADD += $(top_builddir)/isl/libisl.la
 endif
 
-SUBDIRS = piplib $(MAY_ISL) lib polylib openscop cloog-isl clan candl pet tool
+SUBDIRS = piplib $(MAY_ISL) polylib openscop cloog-isl clan candl pet lib tool
 
 ACLOCAL_AMFLAGS = -I m4
 
@@ -27,7 +27,12 @@ bin_SCRIPTS = polycc getversion.sh
 CLEANFILES = $(bin_SCRIPTS) parsetab.py test_libpluto unit_tests
 EXTRA_DIST = polycc.sh.in  examples test
 
-pkginclude_HEADERS = include/pluto/pluto.h include/pluto/matrix.h
+pkginclude_HEADERS = \
+	include/pluto/pluto_internal.h \
+	include/pluto/program.h \
+	include/pluto/pluto.h \
+	include/pluto/matrix.h \
+	include/pluto/osl_pluto.h
 
 polycc: polycc.sh
 	echo "#! " $(BASH) > polycc

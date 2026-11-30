@@ -15,7 +15,7 @@
 #include "ast_transform.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
-#include "program.h"
+#include "pluto/program.h"
 
 #include "cloog/cloog.h"
 
