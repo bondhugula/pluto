@@ -198,10 +198,8 @@ void pluto_matrix_interchange_rows(PlutoMatrix *mat, int r1, int r2) {
 }
 
 void pluto_matrix_interchange_cols(PlutoMatrix *mat, int c1, int c2) {
-  int tmp, i;
-
-  for (i = 0; i < mat->nrows; i++) {
-    tmp = mat->val[i][c1];
+  for (int i = 0; i < mat->nrows; i++) {
+    int64_t tmp = mat->val[i][c1];
     mat->val[i][c1] = mat->val[i][c2];
     mat->val[i][c2] = tmp;
   }
@@ -291,18 +289,18 @@ void pluto_matrix_print(FILE *fp, const PlutoMatrix *mat) {
 }
 
 int64_t lcm(int64_t a, int64_t b) {
-  if (a * b == 0)
+  if (a == 0 || b == 0)
     return 0;
   return (a * b) / gcd(a, b);
 }
 
-/* Assuming both args are not zero */
+/* gcd of |a| and |b|; gcd(a, 0) is |a| */
 int64_t gcd(int64_t a, int64_t b) {
   a = llabs(a);
   b = llabs(b);
 
   /* If at least one of them is zero */
-  if (a * b == 0)
+  if (a == 0 || b == 0)
     return a + b;
 
   if (a == b)
@@ -333,7 +331,8 @@ PlutoMatrix *pluto_matrix_product(const PlutoMatrix *mat1,
 
 /* Converts matrix to row-echelon form in-place */
 PlutoMatrix *pluto_matrix_to_row_echelon(PlutoMatrix *mat) {
-  int i, j, k, r, _lcm, factor1;
+  int i, j, k, r;
+  int64_t _lcm, factor1;
 
   r = 0;
   for (i = 0; i < PLMIN(mat->ncols, mat->nrows); i++) {
@@ -372,7 +371,7 @@ unsigned pluto_matrix_get_rank(const PlutoMatrix *mat) {
 
   unsigned null = 0;
   for (unsigned i = 0; i < re->nrows; i++) {
-    int sum = 0;
+    int64_t sum = 0;
     for (unsigned j = 0; j < re->ncols; j++) {
       sum += llabs(re->val[i][j]);
     }
@@ -504,7 +503,8 @@ char *pluto_affine_function_sprint(int64_t *func, int ndims,
  */
 int pluto_vector_is_parallel(PlutoMatrix *mat1, int r1, PlutoMatrix *mat2,
                              int r2) {
-  int num, den, j;
+  int64_t num, den;
+  int j;
 
   assert(mat1->ncols == mat2->ncols);
 
@@ -535,7 +535,8 @@ int pluto_vector_is_parallel(PlutoMatrix *mat1, int r1, PlutoMatrix *mat2,
 
 int pluto_vector_is_normal(PlutoMatrix *mat1, int r1, PlutoMatrix *mat2,
                            int r2) {
-  int j, dot;
+  int j;
+  int64_t dot;
 
   assert(mat1->ncols == mat2->ncols);
 
