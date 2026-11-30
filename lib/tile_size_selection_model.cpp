@@ -19,10 +19,8 @@ private:
   std::vector<bool> vectorizableLoops;
   unsigned vectorDim;
   unsigned cache_size_per_core;
-  unsigned available_cache_size_per_core;
   unsigned num_data_elements_in_cache;
   std::vector<double> reuse_polynomial;
-  void add_tile_size_constraints_for_diamond_tiling();
   unsigned compute_tile_footprint_coefficient_for_access(PlutoAccess *access,
                                                          Band *band,
                                                          PlutoProg *prog,

@@ -32,7 +32,6 @@
 #include "isl/set.h"
 
 #define CONSTRAINTS_SIMPLIFY_THRESHOLD 10000U
-#define MAX_FARKAS_CST 2000
 
 /// This value represents the threshold on non-parametric dependence
 /// distance to be considered as short. It is used to enforce an upper bound on
