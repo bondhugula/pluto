@@ -41,7 +41,7 @@ struct pluto_access_meta_info {
 Stmt *pluto_stmt_alloc(unsigned dim, const PlutoConstraints *domain,
                        const PlutoMatrix *mat);
 void pluto_stmt_free(Stmt *stmt);
-Stmt *pluto_stmt_dup(const Stmt *src);
+Stmt *pluto_stmt_dup(const Stmt *stmt);
 
 void pluto_stmts_print(FILE *fp, Stmt **, int);
 void pluto_stmt_print(FILE *fp, const Stmt *stmt);
@@ -54,13 +54,7 @@ void pluto_deps_print(FILE *, PlutoProg *prog);
 PlutoProg *pluto_prog_alloc(PlutoContext *context);
 void pluto_prog_free(PlutoProg *prog);
 
-int get_coeff_upper_bound(PlutoProg *prog);
-
 void pluto_prog_add_param(PlutoProg *prog, const char *param, int pos);
-
-void pluto_add_stmt_to_end(PlutoProg *prog, const PlutoConstraints *domain,
-                           char **iterators, const char *text, int level,
-                           PlutoStmtType type);
 
 void pluto_stmt_add_dim(Stmt *stmt, unsigned pos, int time_pos,
                         const char *iter, PlutoHypType type, PlutoProg *prog);
@@ -95,7 +89,6 @@ void pluto_stmt_transformation_print(const Stmt *stmt);
 void pluto_stmt_print_hyperplane(FILE *fp, const Stmt *stmt, int level);
 void pluto_transformation_print_level(const PlutoProg *prog, int level);
 
-Stmt *pluto_stmt_dup(const Stmt *stmt);
 PlutoAccess *pluto_access_dup(const PlutoAccess *acc);
 void pluto_dep_free(Dep *dep);
 Dep *pluto_dep_dup(Dep *d);
