@@ -637,7 +637,7 @@ static void pluto_constraints_print_single(FILE *fp,
     return;
 
   fprintf(fp, "Set #%d\n", set_num + 1);
-  fprintf(fp, "%d %d\n", cst->nrows, cst->ncols);
+  fprintf(fp, "%u %u\n", cst->nrows, cst->ncols);
 
   for (unsigned i = 0; i < cst->nrows; i++) {
     for (unsigned j = 0; j < cst->ncols; j++) {
@@ -747,15 +747,16 @@ void pluto_constraints_compact_print_single(FILE *fp,
   nrows = cst->nrows;
   ncols = cst->ncols;
 
-  printf("Set #%d\n", set_num + 1);
+  fprintf(fp, "Set #%d\n", set_num + 1);
 
   if (nrows == 0) {
-    printf("Universal polyhedron -- No constraints (%d dims)!\n",
-           cst->ncols - 1);
+    fprintf(fp, "Universal polyhedron -- No constraints (%u dims)!\n",
+            cst->ncols - 1);
+    pluto_constraints_compact_print_single(fp, cst->next, set_num + 1);
     return;
   }
 
-  fprintf(fp, "[%d dims; %d constraints]\n", cst->ncols - 1, cst->nrows);
+  fprintf(fp, "[%u dims; %u constraints]\n", cst->ncols - 1, cst->nrows);
 
   for (i = 0; i < nrows; i++) {
     int first = 1;
@@ -814,12 +815,12 @@ void pluto_constraints_pretty_print(FILE *fp, const PlutoConstraints *cst) {
   assert(cst->next == NULL);
 
   if (nrows == 0) {
-    printf("Universal polyhedron -- no constraints (%d dims)!\n",
-           cst->ncols - 1);
+    fprintf(fp, "Universal polyhedron -- no constraints (%u dims)!\n",
+            cst->ncols - 1);
     return;
   }
 
-  fprintf(fp, "[%d dims; %d constraints]\n", cst->ncols - 1, cst->nrows);
+  fprintf(fp, "[%u dims; %u constraints]\n", cst->ncols - 1, cst->nrows);
 
   for (i = 0; i < nrows; i++) {
     /* Is it first non-zero entry */
@@ -878,7 +879,7 @@ void pluto_constraints_cplex_print(FILE *fp, const PlutoConstraints *cst) {
 
   for (i = 0; i < nrows; i++) {
     int first = 1;
-    for (unsigned char j = 0; j < ncols; j++) {
+    for (int j = 0; j < ncols; j++) {
       if (j == ncols - 1) {
         /* constant */
         /* Not supported in CPLEX format */
@@ -886,11 +887,12 @@ void pluto_constraints_cplex_print(FILE *fp, const PlutoConstraints *cst) {
         if (!first)
           fprintf(fp, "%s %ld\n", cst->is_eq[i] ? "=" : ">=", -cst->val[i][j]);
       } else {
-        char var[6];
+        char var[16];
+        var[5] = '\0';
         if (cst->names)
           strncpy(var, cst->names[j], 5);
         else
-          snprintf(var, 6, "c_%d", j);
+          snprintf(var, sizeof(var), "c_%d", j);
 
         if (cst->val[i][j] == 1) {
           fprintf(fp, "+%s ", var);
