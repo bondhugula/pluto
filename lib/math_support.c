@@ -398,8 +398,8 @@ void pluto_affine_function_print(FILE *fp, int64_t *func, int ndims,
     if (vars && vars[j]) {
       var[j] = strdup(vars[j]);
     } else {
-      var[j] = (char *)malloc(5);
-      sprintf(var[j], "x%d", j + 1);
+      var[j] = (char *)malloc(13);
+      snprintf(var[j], 13, "x%d", j + 1);
     }
   }
 
@@ -439,34 +439,40 @@ void pluto_affine_function_print(FILE *fp, int64_t *func, int ndims,
   }
 }
 
-/* Returned string should be freed with malloc */
+/* Returned string should be freed with free */
 char *pluto_affine_function_sprint(int64_t *func, int ndims,
                                    const char **vars) {
   char *var[ndims], *out;
-  int j, n;
-
-  /* max 5 chars for var, 3 for coefficient + 1 if ndims is 0 + 1 null char */
-  n = 9 * ndims + 1 + 1;
-  out = (char *)malloc(n);
-  *out = '\0';
+  int j;
+  size_t n;
 
   for (j = 0; j < ndims; j++) {
     if (vars && vars[j]) {
       var[j] = strdup(vars[j]);
     } else {
-      var[j] = (char *)malloc(5);
-      sprintf(var[j], "x%d", j + 1);
+      var[j] = (char *)malloc(13);
+      snprintf(var[j], 13, "x%d", j + 1);
     }
   }
+
+  /* Each term needs room for a sign and a coefficient (at most 21 chars for a
+   * 64-bit value) besides the variable's name; the constant term and the
+   * null char account for the rest. */
+  n = 21 + 1;
+  for (j = 0; j < ndims; j++) {
+    n += 21 + strlen(var[j]);
+  }
+  out = (char *)malloc(n);
+  *out = '\0';
 
   int first = 0;
   for (j = 0; j < ndims; j++) {
     if (func[j] == 1) {
       if (first)
         strcat(out, "+");
-      snprintf(out + strlen(out), 5, "%s", var[j]);
+      snprintf(out + strlen(out), n - strlen(out), "%s", var[j]);
     } else if (func[j] == -1) {
-      snprintf(out + strlen(out), 6, "-%s", var[j]);
+      snprintf(out + strlen(out), n - strlen(out), "-%s", var[j]);
     } else if (func[j] != 0) {
       if (func[j] >= 1) {
         snprintf(out + strlen(out), n - strlen(out), "%s%ld%s",
@@ -482,9 +488,9 @@ char *pluto_affine_function_sprint(int64_t *func, int ndims,
   if (func[ndims] >= 1) {
     if (first)
       strcat(out, "+");
-    snprintf(out + strlen(out), 3, "%ld", func[ndims]);
+    snprintf(out + strlen(out), n - strlen(out), "%ld", func[ndims]);
   } else if (func[ndims] <= -1) {
-    snprintf(out + strlen(out), 3, "%ld", func[ndims]);
+    snprintf(out + strlen(out), n - strlen(out), "%ld", func[ndims]);
   } else {
     /* 0 */
     if (!first)
