@@ -1319,50 +1319,6 @@ int get_next_min_vertex(int fcg_stmt_offset, int stmt_id, int *list, int num,
   return min;
 }
 
-/* Fix: Modify this routine to handle single SCC case.
- * Routine is called with unclustered approach with typed fuse. Currently not
- * supported.
- * It returns the common parallel dimensions between SCC1 and SCC2 by checking
- * the
- * non zero component in the LP solution representing the parallel hyperplanes
- * of scc1 and scc2*/
-int *get_common_parallel_dims_for_sccs(Scc scc1, Scc scc2, PlutoProg *prog) {
-  Graph *ddg = prog->ddg;
-  int nvar = prog->nvar;
-  Stmt **stmts = prog->stmts;
-  int npar = prog->npar;
-
-  int stmt1 = -1;
-  int stmt2 = -1;
-  int *parallel_dims = NULL;
-
-  for (int i = 0; (i < scc1.size) && (stmt1 == -1); i++) {
-    for (int j = 0; j < scc2.size; j++) {
-      if (is_adjacent(ddg, scc1.vertices[i], scc2.vertices[j])) {
-        stmt1 = scc1.vertices[i];
-        stmt2 = scc2.vertices[j];
-        break;
-      }
-    }
-  }
-  assert((stmt1 >= 0) && (stmt2 >= 0));
-
-  int stmt_offset = npar + 1;
-  for (int i = 0; i < nvar; i++) {
-    if (stmts[stmt1]->is_orig_loop[i] && stmts[stmt2]->is_orig_loop[i]) {
-      if ((scc1.sol[stmt_offset + stmt1 * (nvar + 1) + i] > 0.0f) &&
-          (scc2.sol[stmt_offset + stmt2 * (nvar + 1) + i] > 0.0f)) {
-        if (parallel_dims == NULL) {
-          parallel_dims = (int *)malloc(sizeof(int) * nvar);
-          bzero(parallel_dims, nvar * sizeof(int));
-        }
-        parallel_dims[i] = 1;
-      }
-    }
-  }
-  return parallel_dims;
-}
-
 /// Returns the first successor SCC that is directly connected to the current
 /// SCC.
 int get_min_succ_scc(int scc_id, Graph *ddg, PlutoProg *prog) {
@@ -1922,37 +1878,6 @@ int get_min_convex_successor(int scc_id, PlutoProg *prog) {
     free(convex_successors);
   }
   return min_scc_id;
-}
-
-/// Returns the dimension in SCC1 that has minimum dependence distance when
-/// fused with some dimension in SCC2.
-int get_min_vertex_from_lp_sol(int scc1, int scc2, PlutoProg *prog,
-                               int num_discarded, int *discarded_list) {
-  PlutoContext *context = prog->context;
-  Graph *fcg = prog->fcg;
-  Graph *ddg = prog->ddg;
-  int64_t min_dist = 10000;
-  int min = -1;
-
-  int scc1_offset = ddg->sccs[scc1].fcg_scc_offset;
-  int scc2_offset = ddg->sccs[scc2].fcg_scc_offset;
-  for (int i = 0; i < ddg->sccs[scc1].max_dim; i++) {
-    int v1 = scc1_offset + i;
-    if (is_discarded(v1, discarded_list, num_discarded))
-      continue;
-    for (int j = 0; j < ddg->sccs[scc2].max_dim; j++) {
-      int v2 = scc2_offset + j;
-      /* check if v2 is not coloured with current colour */
-      if (is_adjacent(fcg, v1, v2))
-        continue;
-      if (dep_dist_mat->val[v1][v2] < min_dist) {
-        IF_DEBUG(printf("Dep distance: %ld\n", dep_dist_mat->val[i][j]););
-        min_dist = dep_dist_mat->val[v1][v2];
-        min = v1;
-      }
-    }
-  }
-  return min;
 }
 
 /// Returns the list of vertices of the FCG corresponding the dimensions of the
@@ -3059,65 +2984,6 @@ bool get_negative_components(Dep *dep, bool *dims_with_neg_components,
     loop_dims++;
   }
   return has_negative_comp;
-}
-
-/// Checks if there are any non constant dependences in the loop nest.  This is
-/// done by computing \vec{d}.\vec{h} and the resultant \vec{u} has to be zero
-/// in pluto's cost function. Constraints to ensure u is zero is added and if
-/// the resulting LP formulation is unsat, then there are non constant deps in
-/// the SCC.
-bool constant_deps_in_scc(int scc_id, int level, PlutoConstraints *basecst,
-                          PlutoProg *prog) {
-  PlutoContext *context = prog->context;
-  int ndeps = prog->ndeps;
-  int nstmts = prog->nstmts;
-  int npar = prog->npar;
-  int nvar = prog->nvar;
-  Dep **deps = prog->deps;
-  Stmt **stmts = prog->stmts;
-
-  basecst->nrows = 0;
-  basecst->ncols = CST_WIDTH;
-  for (int i = 0; i < ndeps; i++) {
-    Dep *dep = deps[i];
-    int src_id = stmts[dep->src]->scc_id;
-    int dest_id = stmts[dep->dest]->scc_id;
-    if ((src_id == scc_id) && (dest_id == scc_id)) {
-      pluto_constraints_add(basecst, dep->cst);
-    }
-  }
-  /* If deps are constant then \vec{u} is zero vector.
-   * Hence set the value of u to be zero */
-  for (int i = 0; i < npar; i++) {
-    pluto_constraints_add_equality(basecst);
-    basecst->val[basecst->nrows - 1][i] = 1;
-  }
-  pluto_constraints_add_lb(basecst, npar, 0);
-  /* Set the transformation coefficients to be equalities with
-   * same values as in the input permutation */
-  for (int i = 0; i < nstmts; i++) {
-    for (int j = 0; j < nvar + 1; j++) {
-      pluto_constraints_add_equality(basecst);
-      basecst->val[basecst->nrows - 1][npar + 1 + i * (nvar + 1) + j] = 1;
-      basecst->val[basecst->nrows - 1][basecst->ncols - 1] =
-          -stmts[i]->trans->val[level][j];
-    }
-  }
-
-  IF_DEBUG(pluto_constraints_cplex_print(stdout, basecst););
-
-  /* Replace this with LP call */
-  int64_t *sol = pluto_prog_constraints_lexmin(basecst, prog);
-  if (sol == NULL) {
-    return false;
-  }
-
-  if (sol[npar] > 10) {
-    free(sol);
-    return false;
-  }
-  free(sol);
-  return true;
 }
 
 /// Returns a boolean array in which the vales that are set represent the

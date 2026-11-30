@@ -354,50 +354,6 @@ int pluto_loop_is_parallel_for_stmt(const PlutoProg *prog, const Ploop *loop,
   return parallel;
 }
 
-/*
- * Does depth and anything below satisfy an inter-stmt dependence?
- */
-int pluto_satisfies_inter_stmt_dep(const PlutoProg *prog, const Ploop *loop,
-                                   int depth) {
-  int i;
-
-  /* All statements under a parallel loop should be of type orig */
-  for (i = 0; i < loop->nstmts; i++) {
-    if ((loop->stmts[i]->type != ORIG))
-      break;
-  }
-  if (i < loop->nstmts) {
-    /* conservative */
-    return 1;
-  }
-
-  int satisfies = 0;
-
-  for (i = 0; i < prog->ndeps; i++) {
-    Dep *dep = prog->deps[i];
-    if (IS_RAR(dep->type))
-      continue;
-    assert(dep->satvec != NULL);
-
-    if (dep->src == dep->dest ||
-        !pluto_stmt_is_member_of(dep->src, loop->stmts, loop->nstmts) ||
-        !pluto_stmt_is_member_of(dep->dest, loop->stmts, loop->nstmts)) {
-      continue;
-    }
-
-    for (unsigned d = depth; d < prog->num_hyperplanes; d++) {
-      if (dep->satvec[d]) {
-        satisfies = 1;
-        break;
-      }
-    }
-    if (satisfies)
-      break;
-  }
-
-  return satisfies;
-}
-
 /* Is loop1 dominated by loop2 */
 int is_loop_dominated(Ploop *loop1, Ploop *loop2, const PlutoProg *prog) {
   assert(loop1->nstmts >= 1);
@@ -418,22 +374,6 @@ int is_loop_dominated(Ploop *loop1, Ploop *loop2, const PlutoProg *prog) {
       }
     }
   }
-  return 1;
-}
-
-/* For sorting loops in increasing order of their depths */
-int pluto_loop_compar(const void *_l1, const void *_l2) {
-  Ploop *l1 = *(Ploop **)_l1;
-  Ploop *l2 = *(Ploop **)_l2;
-
-  if (l1->depth < l2->depth) {
-    return -1;
-  }
-
-  if (l1->depth == l2->depth) {
-    return 0;
-  }
-
   return 1;
 }
 
@@ -653,30 +593,6 @@ Ploop **pluto_get_dom_parallel_loops(const PlutoProg *prog,
   }
   *ndploops = ndomloops;
   pluto_loops_free(loops, nploops);
-
-  return dom_loops;
-}
-
-/* Returns a list of outermost loops */
-Ploop **pluto_get_outermost_loops(const PlutoProg *prog, int *ndploops) {
-  Ploop **loops, **dom_loops;
-  int i, j;
-  unsigned ndomloops, nploops;
-
-  loops = pluto_get_all_loops(prog, &nploops);
-
-  dom_loops = NULL;
-  ndomloops = 0;
-  for (i = 0; i < nploops; i++) {
-    for (j = 0; j < nploops; j++) {
-      if (is_loop_dominated(loops[i], loops[j], prog))
-        break;
-    }
-    if (j == nploops) {
-      dom_loops = pluto_loops_cat(dom_loops, ndomloops++, &loops[i], 1);
-    }
-  }
-  *ndploops = ndomloops;
 
   return dom_loops;
 }
@@ -905,42 +821,6 @@ Band **pluto_get_dominator_bands(Band **bands, unsigned nbands,
   return dom_bands;
 }
 
-/*
- * Return dominating parallel bands
- */
-Band **pluto_get_dom_parallel_bands(PlutoProg *prog, unsigned *nbands,
-                                    int **comm_placement_levels) {
-  Ploop **loops;
-  unsigned num, i;
-  Band **bands;
-
-  num = 0;
-  loops = pluto_get_dom_parallel_loops(prog, &num);
-
-  *comm_placement_levels = (int *)malloc(num * sizeof(int));
-
-  bands = NULL;
-  int nb = 0;
-  for (i = 0; i < num; i++) {
-    int comm_placement_level;
-    Band *band = pluto_get_parallel_band(loops[i], prog, &comm_placement_level);
-    if (band != NULL) {
-      bands = (Band **)realloc(bands, (nb + 1) * sizeof(Band *));
-      (*comm_placement_levels)[nb] = comm_placement_level;
-      bands[nb++] = band;
-    }
-  }
-  *nbands = nb;
-
-  printf("parallel dominating bands:\n");
-  pluto_bands_print(bands, *nbands);
-  for (i = 0; i < nb; i++) {
-    printf("comm placement level(s): %d\n", (*comm_placement_levels)[i]);
-  }
-
-  return bands;
-}
-
 /* Set of outermost non-trivial permutable bands (of width >= 2) */
 Band **pluto_get_outermost_permutable_bands(PlutoProg *prog,
                                             unsigned *ndbands) {
@@ -996,25 +876,6 @@ int pluto_is_band_innermost(const Band *band, int num_tiling_levels,
   }
 
   return 1;
-}
-
-Ploop **pluto_get_innermost_loops(PlutoProg *prog, int *nloops) {
-  Ploop **loops, **iloops;
-  unsigned i, num;
-
-  loops = pluto_get_all_loops(prog, &num);
-
-  *nloops = 0;
-  iloops = NULL;
-
-  for (i = 0; i < num; i++) {
-    if (pluto_loop_is_innermost(loops[i], prog)) {
-      Ploop *loop = pluto_loop_dup(loops[i]);
-      iloops = pluto_loops_cat(iloops, (*nloops)++, &loop, 1);
-    }
-  }
-
-  return iloops;
 }
 
 /* Set of innermost non-trivial permutable bands (of width >= 2) */

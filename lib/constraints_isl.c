@@ -32,48 +32,6 @@
 #include "isl/val.h"
 #include "isl/val_gmp.h"
 
-/* start: 0-indexed */
-void pluto_constraints_project_out_isl(PlutoConstraints *cst, int start,
-                                       int num) {
-  assert(num >= 0);
-  if (num == 0)
-    return;
-
-  int end = start + num - 1;
-  assert(start >= 0 && end <= (int)cst->ncols - 2);
-
-  PlutoContext *context = cst->context;
-  isl_set *set = isl_set_from_pluto_constraints(cst, NULL);
-  set = isl_set_project_out(set, isl_dim_set, start, num);
-  pluto_constraints_free(cst);
-  cst = isl_set_to_pluto_constraints(set, context);
-  isl_set_free(set);
-}
-
-/* start: 0-indexed */
-void pluto_constraints_project_out_isl_single(PlutoConstraints **cst, int start,
-                                              int num) {
-  int end;
-  isl_basic_set *bset;
-
-  assert(num >= 0);
-  if (num == 0)
-    return;
-
-  PlutoContext *context = (*cst)->context;
-
-  end = start + num - 1;
-  assert(start >= 0 && end <= (int)(*cst)->ncols - 2);
-
-  isl_ctx *ctx = isl_ctx_alloc();
-  bset = isl_basic_set_from_pluto_constraints(ctx, *cst);
-  bset = isl_basic_set_project_out(bset, isl_dim_set, start, num);
-  pluto_constraints_free(*cst);
-  *cst = isl_basic_set_to_pluto_constraints(bset, context);
-  isl_basic_set_free(bset);
-  isl_ctx_free(ctx);
-}
-
 /*
  * Construct a non-parametric basic set from the constraints in cst;
  * uses the first element in cst
@@ -401,19 +359,6 @@ int64_t *pluto_constraints_lexmin_isl(const PlutoConstraints *cst, int negvar) {
   isl_ctx_free(ctx);
 
   return sol;
-}
-
-PlutoConstraints *pluto_constraints_union_isl(const PlutoConstraints *cst1,
-                                              const PlutoConstraints *cst2) {
-  isl_set *set1 = isl_set_from_pluto_constraints(cst1, NULL);
-  isl_set *set2 = isl_set_from_pluto_constraints(cst2, NULL);
-  isl_set *set3 = isl_set_union(set1, set2);
-
-  PlutoConstraints *ucst = isl_set_to_pluto_constraints(set3, cst1->context);
-
-  isl_set_free(set3);
-
-  return ucst;
 }
 
 /*

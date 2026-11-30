@@ -76,18 +76,6 @@ unsigned get_num_spatial_accesses(Ploop *loop) {
   return ns;
 }
 
-int getDeepestNonScalarLoop(PlutoProg *prog) {
-  int loop;
-
-  for (loop = prog->num_hyperplanes - 1; loop >= 0; loop--) {
-    if (prog->hProps[loop].type != H_SCALAR) {
-      break;
-    }
-  }
-
-  return loop;
-}
-
 /// Dimensional reuse of a loop is the total number of accesses that have either
 /// spatial or temporal or group temporal reuse. Choosing a large tile size for
 /// the vector dimension removed the need for including accesses that have
@@ -116,89 +104,6 @@ int pluto_loop_is_vectorizable(Ploop *loop, PlutoProg *prog) {
     return 1;
 
   return 0;
-}
-
-/// Detects up to two loops to register tile (unroll-jam). Returns the number
-/// of loops marked for register tiling. The support for unroll jam using this
-/// routine is deprectated as hprops has become obsolete and orio does not
-/// support unroll jamming of loop nests with vector pragmas .
-int pluto_detect_mark_register_tile_loops(PlutoProg *prog) {
-  int bandStart, bandEnd;
-  int numRegTileLoops;
-  int loop, i;
-  PlutoContext *context = prog->context;
-  PlutoOptions *options = context->options;
-
-  HyperplaneProperties *hProps = prog->hProps;
-
-  /* Loops to be unroll-jammed come from the innermost tilable band; there
-   * is trivially always one hyperplane in this band; discount the last one
-   * in this band if it's vectorizable. If the innermost tilable doesn't
-   * give two loops to unroll-jam, look for parallel loops from inner to
-   * outer to fill up the quota of two */
-
-  getInnermostTilableBand(prog, &bandStart, &bandEnd);
-
-  numRegTileLoops = 0;
-
-  int lastloop = getDeepestNonScalarLoop(prog);
-
-  IF_DEBUG(fprintf(stdout,
-                   "[Pluto post transform] Innermost tilable band: t%d--t%d\n",
-                   bandStart + 1, bandEnd + 1));
-
-  for (i = 0; i < prog->num_hyperplanes; i++) {
-    prog->hProps[i].unroll = NO_UNROLL;
-  }
-
-  /* NOTE: CLooG iterators are t0 to t<num>-1 */
-
-  if (bandEnd == lastloop && bandStart < bandEnd) {
-    /* Leave alone the vectorizable loop */
-    if (hProps[bandEnd].dep_prop == PARALLEL && options->prevector == 1) {
-      for (i = PLMAX(bandEnd - 2, bandStart); i <= bandEnd - 1; i++) {
-        if (hProps[i].type == H_TILE_SPACE_LOOP)
-          continue;
-        prog->hProps[i].unroll = UNROLLJAM;
-        numRegTileLoops++;
-      }
-    } else {
-      if (hProps[bandEnd - 1].type != H_TILE_SPACE_LOOP) {
-        hProps[bandEnd - 1].unroll = UNROLLJAM;
-        numRegTileLoops++;
-      }
-      if (hProps[bandEnd].type != H_TILE_SPACE_LOOP) {
-        hProps[bandEnd].unroll = UNROLL;
-        numRegTileLoops++;
-      }
-    }
-  } else {
-    /* Can unroll only the last loop of course - leave alone if it's
-     * vectorizable  */
-    if (hProps[lastloop].dep_prop != PARALLEL || options->prevector == 0) {
-      hProps[lastloop].unroll = UNROLL;
-      numRegTileLoops = 1;
-    }
-  }
-
-  if (numRegTileLoops < 2) {
-    /* Any parallel loop at any level can be unrolled */
-    for (loop = bandStart - 1; loop >= 0; loop--) {
-      if (hProps[loop].dep_prop == PARALLEL &&
-          hProps[loop].type != H_TILE_SPACE_LOOP) {
-        hProps[loop].unroll = UNROLLJAM;
-        numRegTileLoops++;
-        if (numRegTileLoops == UNROLLJAM)
-          break;
-      }
-    }
-  }
-
-  IF_DEBUG(fprintf(
-      stdout, "[Pluto post transform] Detected %d unroll/jammable loops\n\n",
-      numRegTileLoops));
-
-  return numRegTileLoops;
 }
 
 /* Create a .regtile - empty .regtile if no unroll-jammable loops. */
@@ -544,21 +449,4 @@ bool pluto_intra_tile_optimize(PlutoProg *prog, int is_tiled) {
   }
 
   return retval;
-}
-
-int get_outermost_parallel_loop(const PlutoProg *prog) {
-  int parallel_loop, loop;
-  HyperplaneProperties *hProps = prog->hProps;
-
-  parallel_loop = -1;
-  for (loop = 0; loop < prog->num_hyperplanes; loop++) {
-    if (hProps[loop].dep_prop == PARALLEL && hProps[loop].type != H_SCALAR) {
-      parallel_loop = loop;
-
-      // Just the outermost parallel one
-      break;
-    }
-  }
-
-  return parallel_loop;
 }

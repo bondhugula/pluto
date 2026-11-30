@@ -29,14 +29,7 @@
 #include "transforms.h"
 #include "version.h"
 
-void pluto_print_colours(int *colour, PlutoProg *prog);
-bool *innermost_dep_satisfaction_dims(PlutoProg *prog,
-                                      bool *tile_preventing_deps);
-bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
-                PlutoProg *prog);
-
 int get_num_unsatisfied_deps(Dep **deps, int ndeps);
-int get_num_unsatisfied_inter_stmt_deps(Dep **deps, int ndeps);
 int get_num_unsatisfied_inter_scc_deps(PlutoProg *prog);
 
 bool pluto_diamond_tile(PlutoProg *prog);
@@ -156,50 +149,6 @@ void pluto_compute_dep_satisfaction(PlutoProg *prog) {
 }
 
 bool dep_is_satisfied(Dep *dep) { return dep->satisfied; }
-
-int num_satisfied_deps(Dep *deps, int ndeps) {
-  int i;
-
-  int num_satisfied = 0;
-  for (i = 0; i < ndeps; i++) {
-    if (IS_RAR(deps[i].type))
-      continue;
-    if (dep_is_satisfied(&deps[i]))
-      num_satisfied++;
-  }
-
-  return num_satisfied;
-}
-
-int num_inter_stmt_deps(Dep *deps, int ndeps) {
-  int i;
-  int count;
-
-  count = 0;
-  for (i = 0; i < ndeps; i++) {
-    if (IS_RAR(deps[i].type))
-      continue;
-    if (deps[i].src != deps[i].dest) {
-      count++;
-    }
-  }
-  return count;
-}
-
-int num_inter_scc_deps(Stmt *stmts, Dep *deps, int ndeps) {
-  int i, count;
-
-  count = 0;
-  for (i = 0; i < ndeps; i++) {
-    if (IS_RAR(deps[i].type))
-      continue;
-    if (dep_is_satisfied(&deps[i]))
-      continue;
-    if (stmts[deps[i].src].scc_id != stmts[deps[i].dest].scc_id)
-      count++;
-  }
-  return count;
-}
 
 /**
  * Coefficient bounds when finding the cone complement; the cone complement
@@ -1465,15 +1414,6 @@ int find_hyperplane_to_be_evicted(Band *band, PlutoMatrix *conc_start_faces) {
   return band->loop->depth + band->width - 1;
 }
 
-int get_first_non_scalar_hyperplane(PlutoProg *prog, int start, int end) {
-  int i;
-  for (i = start; i <= end; i++) {
-    if (prog->hProps[i].type == H_LOOP)
-      return i;
-  }
-  return -1;
-}
-
 /* Copy h2 into h1 */
 static void copy_hyperplane(int64_t *h1, int64_t *h2, int ncols) {
   int j;
@@ -1855,23 +1795,6 @@ int get_num_unsatisfied_deps(Dep **deps, int ndeps) {
   count = 0;
   for (i = 0; i < ndeps; i++) {
     if (IS_RAR(deps[i]->type))
-      continue;
-    if (!deps[i]->satisfied) {
-      count++;
-    }
-  }
-
-  return count;
-}
-
-int get_num_unsatisfied_inter_stmt_deps(Dep **deps, int ndeps) {
-  int i;
-
-  int count = 0;
-  for (i = 0; i < ndeps; i++) {
-    if (IS_RAR(deps[i]->type))
-      continue;
-    if (deps[i]->src == deps[i]->dest)
       continue;
     if (!deps[i]->satisfied) {
       count++;
