@@ -15,6 +15,23 @@ MAY_ISL = isl
 ISL_INCLUDE += -I$(top_srcdir)/isl/include -I$(top_builddir)/isl/include
 ISL_LIBADD += $(top_builddir)/isl/libisl.la
 endif
+if EXTERNAL_OSL
+MAY_OSL =
+# OSL_INCLUDE was already defined
+else
+MAY_OSL = openscop
+OSL_INCLUDE += -I$(top_srcdir)/openscop/include -I$(top_builddir)/openscop/include
+endif
+if EXTERNAL_CANDL
+MAY_CANDL =
+else
+MAY_CANDL = candl
+endif
+if EXTERNAL_PIPLIB
+MAY_PIPLIB =
+else
+MAY_PIPLIB = piplib
+endif
 
 if BUILD_POLYCC
 MAY_PLUTO_TOOL = polylib cloog-isl clan pet tool
@@ -22,7 +39,7 @@ else
 MAY_PLUTO_TOOL = 
 endif
 
-SUBDIRS = piplib $(MAY_ISL) openscop candl lib $(MAY_PLUTO_TOOL)
+SUBDIRS = $(MAY_PIPLIB) $(MAY_ISL) $(MAY_OSL) $(MAY_CANDL) lib $(MAY_PLUTO_TOOL)
 
 ACLOCAL_AMFLAGS = -I m4
 
@@ -73,7 +90,7 @@ pclean:
 	$(MAKE) -C tool clean
 
 test_libpluto: test/test_libpluto.c
-	libtool --mode=link --tag=CC $(CC) $(CFLAGS) $<  -Llib/.libs/ -I $(top_srcdir)/include $(ISL_INCLUDE) $(ISL_LIBADD) -I openscop/include -lpluto -lgomp -o test_libpluto
+	libtool --mode=link --tag=CC $(CC) $(CFLAGS) $<  -Llib/.libs/ -I $(top_srcdir)/include $(ISL_INCLUDE) $(ISL_LIBADD) -lpluto -lgomp -o test_libpluto
 
 unit_tests: test/unit_tests.c
 	libtool --mode=link --tag=CC $(CC) $(CFLAGS) $< -Llib/.libs/ -I $(top_srcdir)/include $(ISL_INCLUDE) $(ISL_LIBADD) -I$(top_srcdir)/lib -lpluto -o unit_tests
