@@ -19,7 +19,7 @@
 #include "constraints_polylib.h"
 #include "math_support.h"
 #include "pluto/matrix.h"
-#include "pluto/pluto_internal.h"
+#include "pluto_internal.h"
 
 #include "polylib/polylib64.h"
 

@@ -15,12 +15,20 @@
 
 typedef struct isl_union_set isl_union_set;
 typedef struct isl_union_map isl_union_map;
+typedef struct isl_space isl_space;
 
-#include "isl/ctx.h"
+#include <isl/ctx.h>
+
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 
 typedef struct pluto_matrix PlutoMatrix;
+
+/// Pluto's internal representation of a program. Opaque: create it with
+/// pluto_prog_from_isl_domains_dependences() or osl_scop_to_pluto_prog()
+/// (pluto/osl_pluto.h) and release it with pluto_prog_free().
+typedef struct plutoProg PlutoProg;
 
 #if defined(__cplusplus)
 extern "C" {
@@ -306,7 +314,43 @@ void pluto_remapping_free(Remapping remapping);
 /// Free the string stored in schedules_str_buffer_ptr.
 void pluto_schedules_strbuf_free(char *schedules_str_buffer);
 
+/// Check that `options' are consistent and fill in the implied ones (e.g.
+/// isldep by default). Returns false, after printing why, if they cannot be
+/// used. The pluto_transform/pluto_schedule* entry points call it themselves;
+/// when driving a PlutoProg directly, call it once before building the
+/// PlutoProg, since the options also drive dependence analysis.
 bool pluto_options_validate(PlutoOptions *options);
+
+/*
+ * PlutoProg-level API: build a PlutoProg, run the Pluto pipeline on it, then
+ * read the result back. Options must have been validated first (see
+ * pluto_options_validate).
+ */
+
+/// Build a PlutoProg from statement domains and dependences. `reads' and
+/// `writes' are optional (NULL); when both are given, accesses are extracted
+/// and used for late transformations (e.g. intra-tile optimization).
+PlutoProg *pluto_prog_from_isl_domains_dependences(
+    __isl_take isl_union_set *domains, __isl_take isl_union_map *dependences,
+    __isl_take isl_union_map *reads, __isl_take isl_union_map *writes,
+    PlutoContext *context);
+
+/// Run the Pluto transformation pipeline (auto-transformation, tiling,
+/// parallelization...) on `prog'. Returns non-zero if the auto-transformation
+/// failed; `prog' then holds the original (identity) transformation.
+int pluto_schedule_prog(PlutoProg *prog);
+
+/// Return the schedules of a scheduled `prog' as an isl_union_map in `space'
+/// (typically the space of the domains `prog' was built from).
+__isl_give isl_union_map *pluto_schedules_to_isl(PlutoProg *prog,
+                                                 __isl_take isl_space *space);
+
+/// Fill `remapping' with the iterator remapping of a scheduled `prog'. Release
+/// it with pluto_remapping_free().
+void pluto_get_remapping(PlutoProg *prog, Remapping *remapping);
+
+void pluto_prog_print(FILE *fp, PlutoProg *prog);
+void pluto_prog_free(PlutoProg *prog);
 
 #if defined(__cplusplus)
 }

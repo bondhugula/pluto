@@ -22,7 +22,7 @@
 #include "constraints.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
-#include "pluto/pluto_internal.h"
+#include "pluto_internal.h"
 #include <assert.h>
 #include <gurobi_c.h>
 #include <math.h>

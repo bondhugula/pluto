@@ -56,8 +56,6 @@ CLEANFILES = $(bin_SCRIPTS) parsetab.py test_libpluto unit_tests
 EXTRA_DIST = polycc.sh.in  examples test
 
 pkginclude_HEADERS = \
-	include/pluto/pluto_internal.h \
-	include/pluto/program.h \
 	include/pluto/pluto.h \
 	include/pluto/matrix.h \
 	include/pluto/osl_pluto.h

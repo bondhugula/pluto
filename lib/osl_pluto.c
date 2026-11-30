@@ -17,9 +17,9 @@
 #include "math_support.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
-#include "pluto/pluto_internal.h"
-#include "pluto/program.h"
+#include "pluto_internal.h"
 #include "post_transform.h"
+#include "program.h"
 
 #include "candl/candl.h"
 
