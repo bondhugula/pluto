@@ -26,13 +26,15 @@
 
 #include "constraints.h"
 #include "math_support.h"
-#include "pluto.h"
 #include "pluto/matrix.h"
+#include "pluto/osl_pluto.h"
 #include "pluto/pluto.h"
-#include "program.h"
+#include "pluto/pluto_internal.h"
+#include "pluto/program.h"
 
 /// Run Pluto on the supplied PlutoProg.
-static int pluto_schedule_prog(PlutoProg *prog) {
+int pluto_schedule_prog(PlutoProg *prog) {
+  // Set global var for rest of Pluto.
   PlutoOptions *options = prog->context->options;
 
   unsigned dim_sum = 0;
@@ -640,4 +642,61 @@ void pluto_remapping_free(Remapping remapping) {
 
 void pluto_schedules_strbuf_free(char *schedules_str_buffer) {
   free(schedules_str_buffer);
+}
+
+osl_scop_p pluto_schedule_osl(osl_scop_p scop, PlutoContext *context) {
+  PlutoOptions *options = context->options;
+  // TODO: some checkup on options ?
+  if (scop == NULL || scop->statement == NULL) {
+    return NULL;
+  }
+  PlutoProg *prog = NULL;
+
+  prog = osl_scop_to_pluto_prog(scop, context);
+
+  if (options->iss) {
+    pluto_iss_dep(prog);
+  }
+
+  if (!options->identity) {
+    pluto_auto_transform(prog);
+  }
+
+  pluto_compute_dep_directions(prog);
+  pluto_compute_dep_satisfaction(prog);
+
+  if (options->tile) {
+    pluto_tile(prog);
+  } else {
+    if (options->intratileopt) {
+      pluto_intra_tile_optimize(prog, 0);
+    }
+  }
+
+  if (options->parallel && !options->tile && !options->identity) {
+    /* Obtain wavefront/pipelined parallelization by skewing if
+     * necessary */
+    unsigned nbands;
+    Band **bands;
+    pluto_compute_dep_satisfaction(prog);
+    bands = pluto_get_outermost_permutable_bands(prog, &nbands);
+    bool retval = pluto_create_tile_schedule(prog, bands, nbands);
+    pluto_bands_free(bands, nbands);
+
+    /* If the user hasn't supplied --tile and there is only pipelined
+     * parallelism, we will warn the user */
+    if (retval) {
+      IF_DEBUG(fprintf(
+          stderr,
+          "[pluto] WARNING: pipelined parallelism exists and --tile is not "
+          "used.\n"));
+      IF_DEBUG(fprintf(stderr, "\tUse --tile for better parallelization \n"));
+      IF_DEBUG(fprintf(stderr, "[pluto] After skewing:\n"));
+      pluto_transformations_pretty_print(prog);
+    }
+  }
+
+  pluto_populate_scop(scop, prog, context);
+
+  return scop;
 }

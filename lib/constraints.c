@@ -20,9 +20,9 @@
 
 #include "constraints.h"
 #include "math_support.h"
-#include "pluto.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
+#include "pluto/pluto_internal.h"
 
 #include "piplib/piplib64.h"
 #include "isl/ctx.h"
