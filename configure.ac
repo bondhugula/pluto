@@ -116,6 +116,70 @@ AC_ARG_WITH(isl-prefix,
               [external_isl=false])
 AM_CONDITIONAL(EXTERNAL_ISL, test x$external_isl = xtrue)
 
+AC_SUBST(OSL_INCLUDE)
+AC_SUBST(OSL_LDFLAGS)
+AC_SUBST(OSL_LIBADD)
+
+dnl Provide --with-osl-prefix
+AC_ARG_WITH(osl-prefix,
+            AS_HELP_STRING([--with-osl-prefix=DIR],[DIR location where osl is installed]),
+              [osl_prefix=$withval;
+               OSL_INCLUDE="-I$withval/include";
+               OSL_LDFLAGS="-L$withval/lib";
+               OSL_LIBADD="$withval/lib/libosl.la";
+               external_osl=true
+               ],
+              [external_osl=false])
+AM_CONDITIONAL(EXTERNAL_OSL, test x$external_osl = xtrue)
+
+AC_SUBST(CANDL_INCLUDE)
+AC_SUBST(CANDL_LDFLAGS)
+AC_SUBST(CANDL_LIBADD)
+
+dnl Provide --with-candl-prefix
+AC_ARG_WITH(candl-prefix,
+            AS_HELP_STRING([--with-candl-prefix=DIR],[DIR location where candl is installed]),
+              [candl_prefix=$withval;
+               CANDL_INCLUDE="-I$withval/include";
+               CANDL_LDFLAGS="-L$withval/lib";
+               CANDL_LIBADD="$withval/lib/libcandl.la";
+               external_candl=true
+               ],
+              [external_candl=false])
+AM_CONDITIONAL(EXTERNAL_CANDL, test x$external_candl = xtrue)
+
+AC_SUBST(PIPLIB_INCLUDE)
+AC_SUBST(PIPLIB_LDFLAGS)
+AC_SUBST(PIPLIB_LIBADD)
+
+dnl Provide --with-piplib-prefix
+AC_ARG_WITH(piplib-prefix,
+            AS_HELP_STRING([--with-piplib-prefix=DIR],[DIR location where piplib is installed]),
+              [piplib_prefix=$withval;
+               PIPLIB_INCLUDE="-I$withval/include";
+               PIPLIB_LDFLAGS="-L$withval/lib";
+               PIPLIB_LIBADD="$withval/lib/libpiplib_dp.la";
+               external_piplib=true
+               ],
+              [external_piplib=false])
+AM_CONDITIONAL(EXTERNAL_PIPLIB, test x$external_piplib = xtrue)
+
+AC_SUBST(POLYLIB_INCLUDE)
+AC_SUBST(POLYLIB_LDFLAGS)
+AC_SUBST(POLYLIB_LIBADD)
+
+dnl Provide --with-polylib-prefix
+AC_ARG_WITH(polylib-prefix,
+            AS_HELP_STRING([--with-polylib-prefix=DIR],[DIR location where polylib is installed]),
+              [polylib_prefix=$withval;
+               POLYLIB_INCLUDE="-I$withval/include";
+               POLYLIB_LDFLAGS="-L$withval/lib";
+               POLYLIB_LIBADD="$withval/lib/libpolylib.la";
+               external_polylib=true
+               ],
+              [external_polylib=false])
+AM_CONDITIONAL(EXTERNAL_POLYLIB, test x$external_polylib = xtrue)
+
 
 dnl set BUILD_DIR to build directory
 BUILD_DIR=`pwd`
@@ -252,6 +316,7 @@ echo ""
 echo "=========================="
 echo "Configuring Openscop"
 echo "=========================="
+if test x$external_osl = xfalse; then
 configureopts="--with-gmp=system \
 --with-gmp-prefix=$GMP_PREFIX \
 --prefix=$prefix"
@@ -259,6 +324,7 @@ configureopts="--with-gmp=system \
  cd openscop/
  $REL_SRCDIR_PREFIX/openscop/configure ${configureopts} ${archopts}
  )
+fi
 
 dnl Configuring Candl-osl
 dnl can't enable the gmp version without modifying
@@ -267,17 +333,34 @@ echo ""
 echo "=========================="
 echo "Configuring Candl"
 echo "=========================="
+if test x$external_candl = xfalse; then
 configureopts="--enable-llint-version \
 --prefix=$prefix \
 --with-gmp-prefix=$GMP_PREFIX \
---with-piplib=build \
---with-piplib-builddir=../piplib \
---with-osl=build \
---with-osl-builddir=../openscop"
+"
+  if test x$external_piplib = xfalse; then
+  configureopts="$configureopts \
+    --with-piplib=build \
+    --with-piplib-builddir=../piplib"
+  else
+  configureopts="$configureopts \
+    --with-piplib=system \
+    --with-piplib-prefix=$piplib_prefix"
+  fi
+  if test x$external_osl = xfalse; then
+  configureopts="$configureopts \
+    --with-osl=build \
+    --with-osl-builddir=../openscop"
+  else
+  configureopts="$configureopts \
+    --with-osl=system \
+    --with-osl-prefix=$osl_prefix"
+  fi
 (mkdir -p candl
  cd candl/
  $REL_SRCDIR_PREFIX/candl/configure ${configureopts} ${archopts}
  )
+fi
 
 
 dnl Configuring isl
@@ -304,21 +387,29 @@ echo ""
 echo "======================"
 echo "Configuring polylib"
 echo "======================"
+if test x$external_polylib = xfalse; then
 configureopts="--enable-longlongint-lib \
 --prefix=$prefix"
 (mkdir -p polylib
  cd polylib/
  $REL_SRCDIR_PREFIX/polylib/configure ${configureopts}
 )
+fi
 
 dnl Configuring Clan-osl
 echo ""
 echo "=========================="
 echo "Configuring Clan"
 echo "=========================="
+if test x$external_osl = xfalse; then
 configureopts="--prefix=$prefix \
 --with-osl=build \
 --with-osl-builddir=../openscop"
+else
+configureopts="--prefix=$prefix \
+--with-osl=system \
+--with-osl-prefix=$osl_prefix"
+fi
 (mkdir -p clan
  cd clan/
  $REL_SRCDIR_PREFIX/clan/configure ${configureopts} ${archopts}
@@ -348,22 +439,32 @@ echo ""
 echo "=========================="
 echo "Configuring Cloog-isl"
 echo "=========================="
+configureopts="--prefix=$prefix \
+  --with-gmp=system \
+  --with-gmp-prefix=$GMP_PREFIX
+"
 if test x$external_isl = xfalse; then
-configureopts="--with-isl=build \
---with-isl-builddir=../isl \
---with-gmp=system \
---with-gmp-prefix=$GMP_PREFIX \
---with-osl=build \
---with-osl-builddir=../openscop \
---prefix=$prefix"
+configureopts="$configureopts \
+--with-isl=build \
+--with-isl-builddir=../isl 
+"
 else
-configureopts="--with-isl=system \
---with-isl-prefix=$isl_prefix \
---with-gmp=system \
---with-gmp-prefix=$GMP_PREFIX \
+configureopts="$configureopts \
+--with-isl=system \
+--with-isl-prefix=$isl_prefix
+"
+fi
+
+echo "=========================="
+if test x$external_osl = xfalse; then
+configureopts="$configureopts \
 --with-osl=build \
---with-osl-builddir=../openscop \
---prefix=$prefix"
+--with-osl-builddir=../openscop
+"
+else
+configureopts="$configureopts \
+--with-osl=system \
+--with-osl-prefix=$osl_prefix"
 fi
 
 (mkdir -p cloog-isl
