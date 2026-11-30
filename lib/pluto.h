@@ -443,14 +443,6 @@ typedef struct pluto_dep_list PlutoDepList;
 extern "C" {
 #endif
 
-PlutoDepList *pluto_dep_list_alloc(Dep *dep);
-
-void pluto_deps_list_free(PlutoDepList *deplist);
-
-PlutoDepList *pluto_deps_list_dup(PlutoDepList *src);
-
-void pluto_deps_list_append(PlutoDepList *list, Dep *dep);
-
 struct pluto_dep_list_list {
   PlutoDepList *dep_list;
   struct pluto_dep_list_list *next;
@@ -466,17 +458,6 @@ struct pluto_constraints_list {
 };
 
 typedef struct pluto_constraints_list PlutoConstraintsList;
-
-PlutoConstraintsList *pluto_constraints_list_alloc(PlutoConstraints *cst);
-
-void pluto_constraints_list_free(PlutoConstraintsList *cstlist);
-
-void pluto_constraints_list_add(PlutoConstraintsList *list,
-                                const PlutoConstraints *cst, Dep *dep,
-                                int copyDep);
-
-void pluto_constraints_list_replace(PlutoConstraintsList *list,
-                                    PlutoConstraints *cst);
 
 typedef struct band {
   /* Root loop of this band */
@@ -534,7 +515,6 @@ void detect_hyperplane_type(Stmt *stmts, int nstmts, Dep *deps, int ndeps, int,
                             int, int);
 DepDir get_dep_direction(const Dep *dep, const PlutoProg *prog, unsigned level);
 
-void getInnermostTilableBand(PlutoProg *prog, int *bandStart, int *bandEnd);
 void getOutermostTilableBand(PlutoProg *prog, int *bandStart, int *bandEnd);
 
 void pluto_gen_cloog_file(FILE *fp, const PlutoProg *prog);
@@ -569,7 +549,6 @@ int deps_satisfaction_check(PlutoProg *prog);
 
 PlutoMatrix *get_new_access_func(const Stmt *stmt, const PlutoMatrix *acc,
                                  const PlutoProg *prog);
-PlutoConstraints *pluto_get_new_domain(const Stmt *stmt);
 PlutoConstraints *pluto_compute_region_data(const Stmt *stmt,
                                             const PlutoConstraints *dom,
                                             const PlutoAccess *acc,
@@ -580,9 +559,6 @@ int generate_declarations(const PlutoProg *prog, FILE *outfp);
 int pluto_gen_cloog_code(const PlutoProg *prog, int cloogf, int cloogl,
                          FILE *cloogfp, FILE *outfp);
 void pluto_add_given_stmt(PlutoProg *prog, Stmt *stmt);
-Stmt *pluto_create_stmt(int dim, const PlutoConstraints *domain,
-                        const PlutoMatrix *trans, char **iterators,
-                        const char *text, PlutoStmtType type);
 
 PlutoConstraints *compute_flow_in_of_dep(Dep *dep, int copy_level,
                                          PlutoProg *prog,
@@ -636,7 +612,6 @@ PlutoConstraints *get_receiver_tiles(struct stmt_access_pair **wacc_stmt,
 
 void print_dynsched_file(char *srcFileName, FILE *cloogfp, FILE *outfp,
                          PlutoProg *prog);
-int get_outermost_parallel_loop(const PlutoProg *prog);
 
 int is_loop_dominated(Ploop *loop1, Ploop *loop2, const PlutoProg *prog);
 Ploop **pluto_get_parallel_loops(const PlutoProg *prog, unsigned *nploops);
@@ -644,14 +619,11 @@ Ploop **pluto_get_all_loops(const PlutoProg *prog, unsigned *num);
 Ploop **pluto_get_unroll_jam_loops(const PlutoProg *prog,
                                    unsigned *num_ujloops);
 Ploop **pluto_get_dom_parallel_loops(const PlutoProg *prog, unsigned *nploops);
-Band **pluto_get_dom_parallel_bands(PlutoProg *prog, unsigned *nbands,
-                                    int **comm_placement_levels);
 Band *pluto_get_parallel_band(Ploop *loop, const PlutoProg *prog,
                               int *innermost_split_level);
 void pluto_loop_print(const Ploop *loop);
 void pluto_loops_print(Ploop **loops, int num);
 void pluto_loops_free(Ploop **loops, int nloops);
-int pluto_loop_compar(const void *_l1, const void *_l2);
 Band *pluto_band_alloc(Ploop *loop, int width);
 Band *pluto_band_dup(Band *band);
 void pluto_bands_print(Band **bands, int num);
@@ -693,8 +665,6 @@ PlutoConstraints *pluto_find_dependence(PlutoConstraints *domain1,
                                         PlutoConstraints *domain2, Dep *dep1,
                                         Dep *dep2, PlutoProg *prog,
                                         PlutoMatrix *access_matrix);
-
-PlutoDepList *pluto_dep_list_alloc(Dep *dep);
 
 int pluto_detect_mark_unrollable_loops(PlutoProg *prog);
 bool pluto_are_stmts_fused(Stmt **stmts, int nstmts, const PlutoProg *prog);
