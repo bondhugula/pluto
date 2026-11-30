@@ -585,14 +585,9 @@ PlutoConstraints *pluto_constraints_copy_single(PlutoConstraints *dest,
                                     PLMAX(src->ncols, dest->alloc_ncols));
   }
 
-  /* Resize above may not be needed; need to still free all names;
-   * they will be reassigned */
-  if (dest->names) {
-    for (int i = 0; i < (int)dest->ncols - 1; i++) {
-      free(dest->names[i]);
-      dest->names[i] = NULL;
-    }
-  }
+  /* Free the names (the array as well since it is sized for the old number of
+   * columns); they are reassigned below. */
+  pluto_constraints_remove_names_single(dest);
 
   dest->nrows = src->nrows;
   dest->ncols = src->ncols;
@@ -604,8 +599,6 @@ PlutoConstraints *pluto_constraints_copy_single(PlutoConstraints *dest,
   memcpy(dest->is_eq, src->is_eq, dest->nrows * sizeof(int));
   if (src->names) {
     pluto_constraints_set_names(dest, src->names);
-  } else {
-    pluto_constraints_remove_names_single(dest);
   }
 
   return dest;
@@ -735,7 +728,7 @@ PlutoConstraints *pluto_constraints_read(FILE *fp, PlutoContext *context) {
       cst->names = (char **)malloc(num * sizeof(char *));
     for (int i = 0; i < num; i++) {
       cst->names[i] = (char *)malloc(6);
-      fscanf(fp, "%s", cst->names[i]);
+      fscanf(fp, "%5s", cst->names[i]);
     }
   }
 
@@ -1442,7 +1435,7 @@ void pluto_constraints_add_constraint(PlutoConstraints *cst, int is_eq) {
 
 /* Remove a row; pos is 0-indexed */
 void pluto_constraints_remove_row(PlutoConstraints *cst, unsigned pos) {
-  assert(pos <= (int)cst->nrows - 1);
+  assert(pos < cst->nrows);
 
   for (int i = pos; i < (int)cst->nrows - 1; i++) {
     for (unsigned j = 0; j < cst->ncols; j++) {
@@ -1467,7 +1460,7 @@ void pluto_constraints_remove_dim(PlutoConstraints *cst, int pos) {
   }
 
   for (int j = pos; j < (int)cst->ncols - 1; j++) {
-    if (cst->names && j < (int)cst->ncols - 2 && cst->names[j + 1]) {
+    if (cst->names && j < (int)cst->ncols - 2) {
       cst->names[j] = cst->names[j + 1];
     }
   }
@@ -1772,10 +1765,11 @@ int pluto_constraints_is_empty(const PlutoConstraints *cst) {
 PlutoConstraints *
 pluto_constraints_unionize_simple(PlutoConstraints *cst1,
                                   const PlutoConstraints *cst2) {
-  while (cst1->next != NULL) {
-    cst1 = cst1->next;
+  PlutoConstraints *last = cst1;
+  while (last->next != NULL) {
+    last = last->next;
   }
-  cst1->next = pluto_constraints_dup(cst2);
+  last->next = pluto_constraints_dup(cst2);
   return cst1;
 }
 
