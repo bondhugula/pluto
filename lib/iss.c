@@ -11,11 +11,12 @@
  *
  */
 #include <assert.h>
-#include <math.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "constraints.h"
 #include "isl_support.h"
@@ -24,6 +25,9 @@
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
 #include "program.h"
+
+#include "isl/ctx.h"
+#include "isl/mat.h"
 
 PlutoConstraints **get_lin_ind_constraints(PlutoMatrix *mat, int *orthonum) {
   int i, j, k;

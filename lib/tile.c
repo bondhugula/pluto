@@ -10,8 +10,9 @@
  *
  */
 #include <assert.h>
+#include <stdint.h>
 #include <stdio.h>
-#include <string.h>
+#include <stdlib.h>
 
 #include "constraints.h"
 #include "math_support.h"

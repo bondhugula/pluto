@@ -11,12 +11,17 @@
  */
 #include <assert.h>
 #include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-#include <sys/time.h>
-#include <unistd.h>
 
+#include "isl/ctx.h"
+#include "isl/id.h"
 #include "isl/map.h"
+#include "isl/printer.h"
+#include "isl/set.h"
 #include "isl/space.h"
+#include "isl/union_map.h"
 #include "isl/union_set.h"
 
 #include "constraints.h"

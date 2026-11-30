@@ -1,6 +1,7 @@
-#include "pluto.h"
 #ifndef TILESIZESELECTIONMODEL_H
 #define TILESIZESELECTIONMODEL_H
+
+#include "pluto.h"
 
 #if defined(__cplusplus)
 extern "C" {

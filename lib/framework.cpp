@@ -11,9 +11,11 @@
 #include <assert.h>
 #include <math.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <vector>
 
 #include "constraints.h"
@@ -25,7 +27,7 @@
 #include "pluto/pluto.h"
 #include "program.h"
 
-#include "isl/constraint.h"
+#include "isl/ctx.h"
 #include "isl/mat.h"
 #include "isl/set.h"
 

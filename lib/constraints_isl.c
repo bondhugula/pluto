@@ -10,12 +10,11 @@
  *
  */
 #include <assert.h>
-#include <math.h>
+#include <gmp.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/time.h>
-#include <unistd.h>
 
 #include "constraints.h"
 #include "isl_support.h"
@@ -26,6 +25,8 @@
 #include "isl/aff.h"
 #include "isl/ctx.h"
 #include "isl/map.h"
+#include "isl/mat.h"
+#include "isl/point.h"
 #include "isl/set.h"
 #include "isl/space.h"
 #include "isl/val.h"
