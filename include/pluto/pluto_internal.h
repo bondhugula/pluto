@@ -415,6 +415,9 @@ struct plutoProg {
   // Time taken by tile size selection model
   double tss_time;
 
+  /* Time taken by auto transformation */
+  double auto_transform_time;
+
   long int num_lp_calls;
 
   PlutoContext *context;

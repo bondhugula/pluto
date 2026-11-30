@@ -194,84 +194,85 @@ int main(int argc, char *argv[]) {
   PlutoOptions *options = context->options;
 
   const struct option pluto_options[] = {
-      {"fast-lin-ind-check", no_argument, &options->flic, 1},
-      {"flic", no_argument, &options->flic, 1},
-      {"tile", no_argument, &options->tile, 1},
-      {"notile", no_argument, &options->tile, 0},
-      {"noparallel", no_argument, &options->parallel, 0},
-      {"intratileopt", no_argument, &options->intratileopt, 1},
-      {"nointratileopt", no_argument, &options->intratileopt, 0},
-      {"pet", no_argument, &options->pet, 1},
-      {"diamond-tile", no_argument, &options->diamondtile, 1},
-      {"nodiamond-tile", no_argument, &options->diamondtile, 0},
-      {"full-diamond-tile", no_argument, &options->fulldiamondtile, 1},
-      {"per-cc-obj", no_argument, &options->per_cc_obj, 1},
-      {"debug", no_argument, &options->debug, true},
-      {"moredebug", no_argument, &options->moredebug, true},
-      {"rar", no_argument, &options->rar, 1},
-      {"identity", no_argument, &options->identity, 1},
-      {"nofuse", no_argument, (int *)&options->fuse, kNoFuse},
-      {"maxfuse", no_argument, (int *)&options->fuse, kMaximalFuse},
-      {"smartfuse", no_argument, (int *)&options->fuse, kSmartFuse},
-      {"typedfuse", no_argument, (int *)&options->fuse, kTypedFuse},
-      {"hybridfuse", no_argument, &options->hybridcut, 1},
-      {"delayedcut", no_argument, &options->delayed_cut, 1},
-      {"parallel", no_argument, &options->parallel, 1},
-      {"parallelize", no_argument, &options->parallel, 1},
-      {"innerpar", no_argument, &options->innerpar, 1},
-      {"iss", no_argument, &options->iss, 1},
-      {"unrolljam", no_argument, &options->unrolljam, 1},
-      {"nounrolljam", no_argument, &options->unrolljam, 0},
-      {"bee", no_argument, &options->bee, 1},
-      {"ufactor", required_argument, 0, 'u'},
-      {"prevector", no_argument, &options->prevector, 1},
-      {"noprevector", no_argument, &options->prevector, 0},
-      {"codegen-context", required_argument, 0, 'c'},
-      {"coeff-bound", required_argument, 0, 'C'},
-      {"cloogf", required_argument, 0, 'F'},
-      {"cloogl", required_argument, 0, 'L'},
-      {"cloogsh", no_argument, &options->cloogsh, 1},
-      {"nocloogbacktrack", no_argument, &options->cloogbacktrack, 0},
-      {"forceparallel", required_argument, 0, 'p'},
-      {"ft", required_argument, 0, 'f'},
-      {"lt", required_argument, 0, 'l'},
-      {"multipar", no_argument, &options->multipar, 1},
-      {"second-level-tile", no_argument, &options->second_level_tile, 1},
-      {"determine-tile-size", no_argument, (int *)&options->find_tile_sizes,
-       true},
-      {"data-element-size", required_argument, 0, 'D'},
-      {"cache-size", required_argument, 0, 'S'},
-      {"version", no_argument, 0, 'v'},
-      {"help", no_argument, 0, 'h'},
-      {"indent", no_argument, 0, 'i'},
-      {"silent", no_argument, &options->silent, 1},
-      {"lastwriter", no_argument, &options->lastwriter, 1},
-      {"nolastwriter", no_argument, &nolastwriter, 1},
-      {"nodepbound", no_argument, &options->nodepbound, 1},
-      {"scalpriv", no_argument, &options->scalpriv, 1},
-      {"isldep", no_argument, &options->isldep, 1},
-      {"candldep", no_argument, &options->candldep, 1},
-      {"isldepaccesswise", no_argument, &options->isldepaccesswise, 1},
-      {"isldepstmtwise", no_argument, &options->isldepaccesswise, 0},
-      {"isldepcoalesce", no_argument, &options->isldepcoalesce, 1},
-      {"readscop", no_argument, &options->readscop, 1},
-      {"pipsolve", no_argument, &options->pipsolve, 1},
+    {"fast-lin-ind-check", no_argument, &options->flic, 1},
+    {"flic", no_argument, &options->flic, 1},
+    {"tile", no_argument, &options->tile, 1},
+    {"notile", no_argument, &options->tile, 0},
+    {"noparallel", no_argument, &options->parallel, 0},
+    {"intratileopt", no_argument, &options->intratileopt, 1},
+    {"nointratileopt", no_argument, &options->intratileopt, 0},
+    {"pet", no_argument, &options->pet, 1},
+    {"diamond-tile", no_argument, &options->diamondtile, 1},
+    {"nodiamond-tile", no_argument, &options->diamondtile, 0},
+    {"full-diamond-tile", no_argument, &options->fulldiamondtile, 1},
+    {"per-cc-obj", no_argument, &options->per_cc_obj, 1},
+    {"debug", no_argument, &options->debug, true},
+    {"moredebug", no_argument, &options->moredebug, true},
+    {"rar", no_argument, &options->rar, 1},
+    {"identity", no_argument, &options->identity, 1},
+    {"nofuse", no_argument, (int *)&options->fuse, kNoFuse},
+    {"maxfuse", no_argument, (int *)&options->fuse, kMaximalFuse},
+    {"smartfuse", no_argument, (int *)&options->fuse, kSmartFuse},
+    {"typedfuse", no_argument, (int *)&options->fuse, kTypedFuse},
+    {"hybridfuse", no_argument, &options->hybridcut, 1},
+    {"delayedcut", no_argument, &options->delayed_cut, 1},
+    {"parallel", no_argument, &options->parallel, 1},
+    {"parallelize", no_argument, &options->parallel, 1},
+    {"innerpar", no_argument, &options->innerpar, 1},
+    {"iss", no_argument, &options->iss, 1},
+    {"unrolljam", no_argument, &options->unrolljam, 1},
+    {"nounrolljam", no_argument, &options->unrolljam, 0},
+    {"bee", no_argument, &options->bee, 1},
+    {"ufactor", required_argument, 0, 'u'},
+    {"prevector", no_argument, &options->prevector, 1},
+    {"noprevector", no_argument, &options->prevector, 0},
+    {"codegen-context", required_argument, 0, 'c'},
+    {"coeff-bound", required_argument, 0, 'C'},
+    {"cloogf", required_argument, 0, 'F'},
+    {"cloogl", required_argument, 0, 'L'},
+    {"cloogsh", no_argument, &options->cloogsh, 1},
+    {"nocloogbacktrack", no_argument, &options->cloogbacktrack, 0},
+    {"forceparallel", required_argument, 0, 'p'},
+    {"ft", required_argument, 0, 'f'},
+    {"lt", required_argument, 0, 'l'},
+    {"multipar", no_argument, &options->multipar, 1},
+    {"second-level-tile", no_argument, &options->second_level_tile, 1},
+    {"determine-tile-size", no_argument, (int *)&options->find_tile_sizes,
+     true},
+    {"data-element-size", required_argument, 0, 'D'},
+    {"cache-size", required_argument, 0, 'S'},
+    {"version", no_argument, 0, 'v'},
+    {"help", no_argument, 0, 'h'},
+    {"indent", no_argument, 0, 'i'},
+    {"silent", no_argument, &options->silent, 1},
+    {"lastwriter", no_argument, &options->lastwriter, 1},
+    {"nolastwriter", no_argument, &nolastwriter, 1},
+    {"nodepbound", no_argument, &options->nodepbound, 1},
+    {"scalpriv", no_argument, &options->scalpriv, 1},
+    {"isldep", no_argument, &options->isldep, 1},
+    {"candldep", no_argument, &options->candldep, 1},
+    {"isldepaccesswise", no_argument, &options->isldepaccesswise, 1},
+    {"isldepstmtwise", no_argument, &options->isldepaccesswise, 0},
+    {"isldepcoalesce", no_argument, &options->isldepcoalesce, 1},
+    {"readscop", no_argument, &options->readscop, 1},
+    {"pipsolve", no_argument, &options->pipsolve, 1},
 #ifdef GLPK
-      {"glpk", no_argument, &options->glpk, 1},
+    {"glpk", no_argument, &options->glpk, 1},
 #endif
 #ifdef GUROBI
-      {"gurobi", no_argument, &options->gurobi, 1},
+    {"gurobi", no_argument, &options->gurobi, 1},
 #endif
 #if defined GLPK || defined GUROBI
-      {"lp", no_argument, &options->lp, 1},
-      {"dfp", no_argument, &options->dfp, 1},
-      {"ilp", no_argument, &options->ilp, 1},
-      {"lpcolor", no_argument, &options->lpcolour, 1},
-      {"clusterscc", no_argument, &options->scc_cluster, 1},
+    {"lp", no_argument, &options->lp, 1},
+    {"dfp", no_argument, &options->dfp, 1},
+    {"ilp", no_argument, &options->ilp, 1},
+    {"lpcolor", no_argument, &options->lpcolour, 1},
+    {"clusterscc", no_argument, &options->scc_cluster, 1},
 #endif
-      {"islsolve", no_argument, &options->islsolve, 1},
-      {"time", no_argument, &options->time, 1},
-      {0, 0, 0, 0}};
+    {"islsolve", no_argument, &options->islsolve, 1},
+    {"time", no_argument, &options->time, 1},
+    {0, 0, 0, 0}
+  };
 
   /* Read command-line options */
   while (1) {
@@ -379,161 +380,15 @@ warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n"
     return 5;
   }
 
-  /* Make options consistent. */
-  if (options->isldep && options->candldep) {
-    printf("[pluto] ERROR: only one of isldep and candldep should be "
-           "specified)\n");
-    pluto_options_free(options);
-    usage_message();
-    return 1;
-  }
-
-  /* isldep is the default */
-  if (!options->isldep && !options->candldep) {
-    options->isldep = 1;
-  }
-
-  if (options->lastwriter && options->candldep) {
-    printf("[pluto] ERROR: --lastwriter is only supported with --isldep\n");
-    pluto_options_free(options);
-    usage_message();
-    return 1;
-  }
-
-  if (options->second_level_tile && options->find_tile_sizes) {
-    printf("[pluto] ERROR: Automatic tile size selection is supported only for "
-           "one level of tiling\n");
-    pluto_options_free(options);
-    usage_message();
-    return 1;
-  }
-
   if (options->lastwriter && nolastwriter) {
     printf("[pluto] WARNING: both --lastwriter, --nolastwriter are on\n");
     printf("[pluto] disabling --lastwriter\n");
     options->lastwriter = 0;
   }
 
-  if (options->diamondtile == 1 && options->tile == 0) {
-    options->diamondtile = 0;
-  }
-  if (options->fulldiamondtile == 1 && options->tile == 0) {
-    options->diamondtile = 0;
-    options->fulldiamondtile = 0;
-  }
-
-  if (options->multipar == 1 && options->parallel == 0) {
-    fprintf(stdout,
-            "Warning: multipar needs parallel to be on; turning on parallel\n");
-    options->parallel = 1;
-  }
-
-  if (options->multipar == 1 && options->parallel == 0) {
-    fprintf(stdout,
-            "Warning: multipar needs parallel to be on; turning on parallel\n");
-    options->parallel = 1;
-  }
-
-  if (options->hybridcut && !(options->fuse == kTypedFuse)) {
-    options->fuse = kTypedFuse;
-  }
-
-#if defined GLPK || defined GUROBI
-  if (options->lp && !(options->glpk || options->gurobi)) {
-    if (!options->silent) {
-      printf("[pluto] LP option available with a LP solver only. Using GLPK "
-             "for lp solving\n");
-    }
-    options->glpk = 1;
-  }
-
-  /* Enable dfp framework with typedfuse or hybridfuse */
-  if ((options->fuse == kTypedFuse || options->delayed_cut) && !options->dfp) {
-    printf(
-        "[pluto] Typed or hybrid fusion is available with DFP framework only. "
-        "Using the dfp framework.\n");
-    options->dfp = 1;
-  }
-
-  if (options->scc_cluster && !options->dfp) {
-    printf("[pluto] WARNING: SCC clustering heuristics available wit DFP "
-           "framework only.  Using the dfp framework\n");
-  }
-
-  /* By default Pluto-dfp uses lp. */
-  if (options->dfp && !options->ilp) {
-    options->lp = 1;
-  }
-
-  if (options->dfp && !(options->glpk || options->gurobi)) {
-    if (!options->silent) {
-      printf("[pluto] Dfp framework is currently supported with GLPK and "
-             "Gurobi solvers.\n");
-      printf("[pluto] Using GLPK for constraint solving [default]. Use "
-             "--gurobi to use Gurobi instead of GLPK.\n");
-    }
-    options->glpk = 1;
-  }
-
-  if (options->glpk || options->gurobi) {
-    /* Turn off islsolve */
-    options->islsolve = 0;
-    options->pipsolve = 0;
-  }
-#endif
-
-  // If --pipsolve is provided, disable islsolve.
-  if (options->pipsolve)
-    options->islsolve = 0;
-
-  if (options->dfp && !(options->glpk || options->gurobi)) {
-    printf("[pluto] ERROR: DFP framework is currently supported with GLPK or "
-           "GUROBI solvers only. Run ./configure --help to for more "
-           "information on using different solvers with Pluto.\n");
+  if (!pluto_options_validate(options)) {
     pluto_options_free(options);
     usage_message();
-    return 1;
-  }
-
-  if (options->fuse == kTypedFuse && !options->dfp) {
-    printf("[pluto] ERROR: Typed or hybrid fusion is available with dfp "
-           "framework only which requires an LP solver. Configure pluto with "
-           "--enable-glpk or --enable-gurobi\n");
-    pluto_options_free(options);
-    usage_message();
-    return 1;
-  }
-  if (options->delayed_cut && !options->dfp) {
-    printf("[pluto] ERROR: Delayedcut is available with dfp "
-           "framework only which requires an LP solver. Configure pluto with "
-           "--enable-glpk or --enable-gurobi\n");
-    pluto_options_free(options);
-    usage_message();
-    return 1;
-  }
-
-  /* Make lastwriter default with dfp. This removes transitive dependences and
-   * hence reduces FCG construction time. */
-  if (options->dfp && !options->lastwriter) {
-    if (!options->silent) {
-      printf("[pluto] Enabling lastwriter dependence analysis with DFP\n");
-    }
-    options->lastwriter = 1;
-  }
-
-  /* Typed fuse is available with clustered FCG approach only */
-  if (options->fuse == kTypedFuse && options->dfp && !options->scc_cluster) {
-    if (!options->silent) {
-      printf("[pluto] Typed fuse supported only with clustered FCG approach. "
-             "Turning on SCC clustering\n");
-    }
-    options->scc_cluster = 1;
-  }
-
-  if (options->dfp && options->per_cc_obj) {
-    printf("[pluto] ERROR: Per CC connected component objective is not "
-           "supported with DFP framework.\n");
-    pluto_options_free(options);
     return 1;
   }
 
@@ -636,69 +491,10 @@ warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n"
   }
   IF_MORE_DEBUG(pluto_prog_print(stdout, prog));
 
-  int dim_sum = 0;
-  for (unsigned i = 0; i < prog->nstmts; i++) {
-    dim_sum += prog->stmts[i]->dim;
-  }
-
-  if (!options->silent) {
-    fprintf(stdout, "[pluto] Number of statements: %d\n", prog->nstmts);
-    fprintf(stdout, "[pluto] Total number of loops: %d\n", dim_sum);
-    fprintf(stdout, "[pluto] Number of deps: %d\n", prog->ndeps);
-    fprintf(stdout, "[pluto] Maximum domain dimensionality: %d\n", prog->nvar);
-    fprintf(stdout, "[pluto] Number of parameters: %d\n", prog->npar);
-  }
-
-  if (options->iss) {
-    pluto_iss_dep(prog);
-  }
-
-  double t_start = rtclock();
-  /* Auto transformation */
-  if (!options->identity) {
-    pluto_auto_transform(prog);
-  }
-  double t_t = rtclock() - t_start;
-
-  pluto_compute_dep_directions(prog);
-  pluto_compute_dep_satisfaction(prog);
-
-  if (!options->silent) {
-    fprintf(
-        stdout,
-        "[pluto] Affine transformations [<iter coeff's> <param> <const>]\n\n");
-    /* Print out transformations */
-    pluto_transformations_pretty_print(prog);
-  }
-
-  if (options->tile) {
-    pluto_tile(prog);
-  } else {
-    if (options->intratileopt) {
-      pluto_intra_tile_optimize(prog, 0);
-    }
-  }
-
-  if (options->parallel && !options->tile && !options->identity) {
-    /* Obtain wavefront/pipelined parallelization by skewing if
-     * necessary */
-    unsigned nbands;
-    Band **bands;
-    pluto_compute_dep_satisfaction(prog);
-    bands = pluto_get_outermost_permutable_bands(prog, &nbands);
-    bool retval = pluto_create_tile_schedule(prog, bands, nbands);
-    pluto_bands_free(bands, nbands);
-
-    /* If the user hasn't supplied --tile and there is only pipelined
-     * parallelism, we will warn the user */
-    if (retval) {
-      printf("[pluto] WARNING: pipelined parallelism exists and --tile is not "
-             "used.\n");
-      printf("\tUse --tile for better parallelization \n");
-      fprintf(stdout, "[pluto] After skewing:\n");
-      pluto_transformations_pretty_print(prog);
-    }
-  }
+  // A non-zero return means the auto-transformation failed. Pluto has then
+  // fallen back to the original (identity) transformation, which is still
+  // valid, so carry on with it as the tool always has.
+  pluto_schedule_prog(prog);
 
   double t_c = 0.0;
 
@@ -789,6 +585,8 @@ warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n"
     }
     rewind(cloogfp);
 
+    double t_start;
+
     /* Generate code using Cloog and add necessary stuff before/after code */
     t_start = rtclock();
     pluto_multicore_codegen(cloogfp, outfp, prog);
@@ -813,7 +611,8 @@ warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n"
     printf("\n[pluto] Timing statistics\n[pluto] SCoP extraction + dependence "
            "analysis time: %0.6lfs\n",
            t_d);
-    printf("[pluto] Auto-transformation time: %0.6lfs\n", t_t);
+    printf("[pluto] Auto-transformation time: %0.6lfs\n",
+           prog->auto_transform_time);
     printf("[pluto] Tile size selection time: %0.6lfs\n", prog->tss_time);
     if (options->dfp) {
       printf("[pluto] \tFCG construction time: %0.6lfs\n",
@@ -827,10 +626,12 @@ warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n"
            "%0.6lfs\n",
            prog->mipTime);
     printf("[pluto] Code generation time: %0.6lfs\n", t_c);
-    printf("[pluto] Other/Misc time: %0.6lfs\n", t_all - t_c - t_t - t_d);
+    printf("[pluto] Other/Misc time: %0.6lfs\n",
+           t_all - t_c - prog->auto_transform_time - t_d);
     printf("[pluto] Total time: %0.6lfs\n", t_all);
-    printf("[pluto] All times: %0.6lf %0.6lf %.6lf %.6lf\n", t_d, t_t, t_c,
-           t_all - t_c - t_t - t_d);
+    printf("[pluto] All times: %0.6lf %0.6lf %.6lf %.6lf\n", t_d,
+           prog->auto_transform_time, t_c,
+           t_all - t_c - prog->auto_transform_time - t_d);
   }
 
   pluto_prog_free(prog);
