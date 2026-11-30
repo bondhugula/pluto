@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # Usage ./pltuner <source file with SCoP>
 # output will be in <file basename>.tune.log
