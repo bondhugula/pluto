@@ -289,14 +289,14 @@ void pluto_matrix_print(FILE *fp, const PlutoMatrix *mat) {
   }
 }
 
-int64_t lcm(int64_t a, int64_t b) {
+int64_t pluto_lcm(int64_t a, int64_t b) {
   if (a == 0 || b == 0)
     return 0;
-  return (a * b) / gcd(a, b);
+  return (a * b) / pluto_gcd(a, b);
 }
 
 /* gcd of |a| and |b|; gcd(a, 0) is |a| */
-int64_t gcd(int64_t a, int64_t b) {
+int64_t pluto_gcd(int64_t a, int64_t b) {
   a = llabs(a);
   b = llabs(b);
 
@@ -307,7 +307,7 @@ int64_t gcd(int64_t a, int64_t b) {
   if (a == b)
     return a;
 
-  return ((a > b) ? gcd(a % b, b) : gcd(a, b % a));
+  return ((a > b) ? pluto_gcd(a % b, b) : pluto_gcd(a, b % a));
 }
 
 PlutoMatrix *pluto_matrix_product(const PlutoMatrix *mat1,
@@ -350,7 +350,7 @@ static PlutoMatrix *pluto_matrix_to_row_echelon(PlutoMatrix *mat) {
       for (k = r + 1; k < mat->nrows; k++) {
         if (mat->val[k][i] == 0)
           continue;
-        _lcm = lcm(mat->val[k][i], mat->val[r][i]);
+        _lcm = pluto_lcm(mat->val[k][i], mat->val[r][i]);
         factor1 = _lcm / mat->val[k][i];
         for (j = i; j < mat->ncols; j++) {
           mat->val[k][j] = mat->val[k][j] * factor1 -
