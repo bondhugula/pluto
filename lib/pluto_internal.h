@@ -415,6 +415,9 @@ struct plutoProg {
   // Time taken by tile size selection model
   double tss_time;
 
+  /* Time taken by auto transformation */
+  double auto_transform_time;
+
   long int num_lp_calls;
 
   PlutoContext *context;
@@ -577,6 +580,7 @@ PlutoConstraints *pluto_compute_region_data(const Stmt *stmt,
                                             const PlutoProg *prog);
 
 int generate_declarations(const PlutoProg *prog, FILE *outfp);
+int get_first_point_loop(Stmt *stmt, const PlutoProg *prog);
 int pluto_gen_cloog_code(const PlutoProg *prog, int cloogf, int cloogl,
                          FILE *cloogfp, FILE *outfp);
 void pluto_add_given_stmt(PlutoProg *prog, Stmt *stmt);

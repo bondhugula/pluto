@@ -58,8 +58,8 @@ void pluto_matrix_negate_row(PlutoMatrix *mat, int pos);
 void pluto_matrix_add(PlutoMatrix *mat1, const PlutoMatrix *mat2);
 void gaussian_eliminate(PlutoMatrix *mat, int start, int end);
 
-int64_t lcm(int64_t a, int64_t b);
-int64_t gcd(int64_t a, int64_t b);
+int64_t pluto_lcm(int64_t a, int64_t b);
+int64_t pluto_gcd(int64_t a, int64_t b);
 int64_t *min_lexical(int64_t *a, int64_t *b, int64_t num);
 
 char *concat(const char *prefix, const char *suffix);

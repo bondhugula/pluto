@@ -17,8 +17,8 @@
 #include "math_support.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
-#include "post_transform.h"
 #include "program.h"
+#include "post_transform.h"
 #include "tile_size_selection_model.h"
 #include "transforms.h"
 
@@ -203,7 +203,7 @@ void pluto_tile_band(PlutoProg *prog, Band *band, int *tile_sizes) {
       stmt->first_tile_dim = firstD;
       stmt->last_tile_dim = lastD;
     } /* all statements */
-  }   /* all scats to be tiled */
+  } /* all scats to be tiled */
 }
 
 /*

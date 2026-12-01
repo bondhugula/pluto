@@ -145,6 +145,10 @@ and run on shared-memory parallel machines like general-purpose multicores.
 `libpluto.{so,a}` is also built and can be found in `src/.libs/`. `make install`
 will install it.
 
+* Use `--disable-polycc`  or `--enable-polycc=no` to only build libpluto. This
+can help to get a faster compilation time if you don't need the pluto cli. It
+removes the dependencies to polylib, clan, pet and cloog
+
 ## Using Pluto
 
 - Use `#pragma scop` and '#pragma endscop' around the section of code
