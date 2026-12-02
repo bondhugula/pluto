@@ -78,7 +78,7 @@ void pluto_loops_free(Ploop **loops, int nloops) {
  * Concatenates two arrays of loops and places them in the first argument;
  * pointers are copied - not the structures; destination is resized if
  * necessary */
-Ploop **pluto_loops_cat(Ploop **dest, int num1, Ploop **src, int num2) {
+static Ploop **pluto_loops_cat(Ploop **dest, int num1, Ploop **src, int num2) {
   assert(num1 >= 0 && num2 >= 0);
   if (num1 == 0 && num2 == 0) {
     return dest;
@@ -429,8 +429,8 @@ static unsigned get_max_dim(Stmt **stmts, unsigned nstmts) {
   return max_dim;
 }
 
-unsigned get_max_num_innermost_invariant_accesses(Ploop *loop,
-                                                  const PlutoProg *prog) {
+static unsigned
+get_max_num_innermost_invariant_accesses(Ploop *loop, const PlutoProg *prog) {
   unsigned num_inner_loops;
   Ploop **iloops = pluto_get_loops_under(loop->stmts, loop->nstmts, loop->depth,
                                          prog, &num_inner_loops);
@@ -492,7 +492,7 @@ static unsigned get_max_num_innermost_accesses(Ploop *loop,
 /// number of registers than the total number of registers specified in the ISA
 /// of the processor. We assume that the total number of registers that is
 /// available is 32. This heuristic has to be tuned further.
-bool is_unroll_jam_profitable(Ploop *loop, const PlutoProg *prog) {
+static bool is_unroll_jam_profitable(Ploop *loop, const PlutoProg *prog) {
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
   unsigned t = get_max_num_innermost_invariant_accesses(loop, prog);
@@ -631,7 +631,7 @@ Band *pluto_band_dup(Band *b) { return pluto_band_alloc(b->loop, b->width); }
 
 /* Concatenates both and puts them in bands1; pointers are copied - not
  * the structures */
-Band **pluto_bands_cat(Band ***dest, int num1, Band **src, int num2) {
+static Band **pluto_bands_cat(Band ***dest, int num1, Band **src, int num2) {
   if (num1 == 0 && num2 == 0)
     return *dest;
   *dest = (Band **)realloc(*dest, (num1 + num2) * sizeof(Band *));
@@ -658,7 +658,7 @@ static int is_band_dominated(Band *band1, Band *band2) {
   return 0;
 }
 
-void pluto_band_free(Band *band) {
+static void pluto_band_free(Band *band) {
   if (band) {
     pluto_loop_free(band->loop);
     free(band);
@@ -688,7 +688,7 @@ bool pluto_is_depth_scalar(Ploop *loop, int depth) {
 
 /* Returns a non-trivial permutable band starting from this loop; NULL
  * if the band is trivial (just the loop itself */
-Band *pluto_get_permutable_band(Ploop *loop, const PlutoProg *prog) {
+static Band *pluto_get_permutable_band(Ploop *loop, const PlutoProg *prog) {
   int i, depth;
 
   depth = loop->depth;
@@ -796,8 +796,8 @@ Band *pluto_get_parallel_band(Ploop *loop, const PlutoProg *prog,
 }
 
 /* Returns subset of these bands that are not dominated by any other band */
-Band **pluto_get_dominator_bands(Band **bands, unsigned nbands,
-                                 unsigned *ndom_bands) {
+static Band **pluto_get_dominator_bands(Band **bands, unsigned nbands,
+                                        unsigned *ndom_bands) {
   Band **dom_bands;
   unsigned i, j, ndbands;
 

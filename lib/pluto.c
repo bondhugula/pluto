@@ -29,10 +29,10 @@
 #include "transforms.h"
 #include "version.h"
 
-int get_num_unsatisfied_deps(Dep **deps, int ndeps);
-int get_num_unsatisfied_inter_scc_deps(PlutoProg *prog);
+static int get_num_unsatisfied_deps(Dep **deps, int ndeps);
+static int get_num_unsatisfied_inter_scc_deps(PlutoProg *prog);
 
-bool pluto_diamond_tile(PlutoProg *prog);
+static bool pluto_diamond_tile(PlutoProg *prog);
 
 static double rtclock() {
   struct timeval Tp;
@@ -487,7 +487,7 @@ unsigned cut_all_sccs(PlutoProg *prog, Graph *ddg) {
  * (Due to the algorithm used for computing SCCs, there are no edges
  * between SCC<i> and SCC<j> where i > j)
  */
-unsigned cut_scc_dim_based(PlutoProg *prog, Graph *ddg) {
+static unsigned cut_scc_dim_based(PlutoProg *prog, Graph *ddg) {
   Stmt **stmts = prog->stmts;
   int nvar = prog->nvar;
   int npar = prog->npar;
@@ -574,7 +574,7 @@ void cut_smart(PlutoProg *prog, Graph *ddg) {
 
 /// Distribute loop nests by cutting dependences in a conservative manner (fewer
 /// dependences are cut).
-void cut_conservative(PlutoProg *prog, Graph *ddg) {
+static void cut_conservative(PlutoProg *prog, Graph *ddg) {
   if (cut_scc_dim_based(prog, ddg)) {
     return;
   }
@@ -610,9 +610,9 @@ void cut_conservative(PlutoProg *prog, Graph *ddg) {
  * linearly independent solutions will get a new linearly independent
  * hyperplane (this is enough to make progress)
  */
-PlutoConstraints *get_linear_ind_constraints(const PlutoProg *prog,
-                                             const PlutoConstraints *cst,
-                                             bool lin_ind_mode) {
+static PlutoConstraints *get_linear_ind_constraints(const PlutoProg *prog,
+                                                    const PlutoConstraints *cst,
+                                                    bool lin_ind_mode) {
   int npar, nvar, nstmts, i, j, k, orthosum;
   int orthonum[prog->nstmts];
   PlutoConstraints ***orthcst;
@@ -686,7 +686,7 @@ PlutoConstraints *get_linear_ind_constraints(const PlutoProg *prog,
 // of u and w of the individual connected component. This is given by the
 // constraints \wedge\limits_{i=0}^{npar+1} u_i = \sigma\limits_{j=0}^{num_ccs}
 // u_i^j
-PlutoConstraints *get_per_cc_obj_sum_constraints(PlutoProg *prog) {
+static PlutoConstraints *get_per_cc_obj_sum_constraints(PlutoProg *prog) {
   int num_ccs = prog->ddg->num_ccs;
   int npar = prog->npar;
   int nrows = npar + 1;
@@ -806,7 +806,7 @@ int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
  * Returns H_LOOP if this hyperplane is a real loop or H_SCALAR if it's a scalar
  * dimension (beta row or node splitter)
  */
-int get_loop_type(Stmt *stmt, int level) {
+static int get_loop_type(Stmt *stmt, int level) {
   for (int j = 0; j < (int)stmt->trans->ncols - 1; j++) {
     if (stmt->trans->val[level][j] > 0) {
       return H_LOOP;
@@ -817,7 +817,7 @@ int get_loop_type(Stmt *stmt, int level) {
 }
 
 /* Cut based on the .fst file; returns 0 if it fails  */
-bool precut(PlutoProg *prog, Graph *ddg, int depth) {
+static bool precut(PlutoProg *prog, Graph *ddg, int depth) {
   int ncomps;
 
   int nstmts = prog->nstmts;
@@ -1083,7 +1083,7 @@ void pluto_print_dep_directions(PlutoProg *prog) {
  * 2. Pre-process dependence domains to allow a single affine bounding
  * expression to be constructed. Fix this implementation (too brittle).
  */
-void normalize_domains(PlutoProg *prog) {
+static void normalize_domains(PlutoProg *prog) {
   int i, j, k;
 
   int nvar = prog->nvar;
@@ -1222,7 +1222,7 @@ void normalize_domains(PlutoProg *prog) {
 
 /* Remove padding dimensions that were added earlier; transformation matrices
  * will have stmt->dim + npar + 1 after this function */
-void denormalize_domains(PlutoProg *prog) {
+static void denormalize_domains(PlutoProg *prog) {
   int i, j;
 
   int nvar = prog->nvar;
@@ -1388,7 +1388,8 @@ find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
  * Check if the d'th row for any statement in the band is parallel to the
  * face allowing concurrent start
  */
-int is_concurrent_start_face(Band *band, PlutoMatrix *conc_start_faces, int d) {
+static int is_concurrent_start_face(Band *band, PlutoMatrix *conc_start_faces,
+                                    int d) {
   for (unsigned s = 0; s < band->loop->nstmts; s++) {
     if (pluto_vector_is_parallel(band->loop->stmts[s]->trans, d,
                                  conc_start_faces, s)) {
@@ -1403,7 +1404,8 @@ int is_concurrent_start_face(Band *band, PlutoMatrix *conc_start_faces, int d) {
  * that will be evicted; if there is none, return
  * the last hyperplane
  */
-int find_hyperplane_to_be_evicted(Band *band, PlutoMatrix *conc_start_faces) {
+static int find_hyperplane_to_be_evicted(Band *band,
+                                         PlutoMatrix *conc_start_faces) {
   for (int d = band->loop->depth;
        d < (int)band->loop->depth + (int)band->width - 1; d++) {
     if (is_concurrent_start_face(band, conc_start_faces, d))
@@ -1792,7 +1794,7 @@ int pluto_auto_transform(PlutoProg *prog) {
   return 0;
 }
 
-int get_num_unsatisfied_deps(Dep **deps, int ndeps) {
+static int get_num_unsatisfied_deps(Dep **deps, int ndeps) {
   int i, count;
 
   count = 0;
@@ -1807,7 +1809,7 @@ int get_num_unsatisfied_deps(Dep **deps, int ndeps) {
   return count;
 }
 
-int get_num_unsatisfied_inter_scc_deps(PlutoProg *prog) {
+static int get_num_unsatisfied_inter_scc_deps(PlutoProg *prog) {
   int i;
 
   int count = 0;
@@ -2075,7 +2077,7 @@ bool pluto_are_stmts_fused(Stmt **stmts, int nstmts, const PlutoProg *prog) {
 }
 
 /// Diamond tiling. Returns true if diamond tiling transformation was applied.
-bool pluto_diamond_tile(PlutoProg *prog) {
+static bool pluto_diamond_tile(PlutoProg *prog) {
   PlutoContext *context = prog->context;
 
   IF_DEBUG(printf("[pluto] pluto_diamond_tile\n"));

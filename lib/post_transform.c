@@ -30,7 +30,7 @@
 /// have exhibit spatial locality when they are present at the innermost level.
 #define SHORT_STRIDE 4
 
-int has_spatial_reuse(Stmt *stmt, PlutoAccess *acc, int depth) {
+static int has_spatial_reuse(Stmt *stmt, PlutoAccess *acc, int depth) {
   int *divs;
   PlutoMatrix *newacc = pluto_get_new_access_func(acc->mat, stmt, &divs);
   assert(depth <= (int)newacc->ncols - 1);
@@ -64,7 +64,7 @@ int has_spatial_reuse(Stmt *stmt, PlutoAccess *acc, int depth) {
   return 0;
 }
 
-unsigned get_num_spatial_accesses(Ploop *loop) {
+static unsigned get_num_spatial_accesses(Ploop *loop) {
   /* All statements under the loop, all accesses for the statement */
   unsigned ns = 0;
   for (unsigned i = 0; i < loop->nstmts; i++) {
@@ -197,8 +197,8 @@ Band **get_per_stmt_band(Band *band, unsigned *nstmt_bands) {
 /// Assumes that all bands in per_stmt_bands have the same width and begin at
 /// the same depth. Returns true if the statements in band b1 and b2 are fused
 /// in the tile space.
-bool are_stmts_fused_in_band(Band **per_stmt_bands, int b1, int b2,
-                             int num_tiled_levels) {
+static bool are_stmts_fused_in_band(Band **per_stmt_bands, int b1, int b2,
+                                    int num_tiled_levels) {
 
   /* Assumptions of this routine. */
   assert(per_stmt_bands[b1]->loop->depth == per_stmt_bands[b2]->loop->depth &&

@@ -1792,8 +1792,8 @@ void pluto_stmt_transformation_print(const Stmt *stmt) {
 }
 
 ///
-PlutoAccess *pluto_create_new_access(int sym_id, const char *name,
-                                     PlutoMatrix *acc_mat) {
+static PlutoAccess *pluto_create_new_access(int sym_id, const char *name,
+                                            PlutoMatrix *acc_mat) {
   PlutoAccess *newacc = (PlutoAccess *)malloc(sizeof(PlutoAccess));
   newacc->sym_id = sym_id;
   newacc->name = strdup(name);

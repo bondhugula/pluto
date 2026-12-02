@@ -409,7 +409,7 @@ isl_stat isl_map_count(__isl_take isl_map *map, void *user) {
   return r;
 }
 
-PlutoConstraints *
+static PlutoConstraints *
 pluto_constraints_intersection_isl(const PlutoConstraints *cst1,
                                    const PlutoConstraints *cst2) {
   isl_set *iset1, *iset2, *iset3;

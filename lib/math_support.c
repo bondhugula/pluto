@@ -89,7 +89,7 @@ void pluto_matrix_remove_row(PlutoMatrix *mat, int pos) {
 }
 
 /* Non-destructive resize */
-void pluto_matrix_resize(PlutoMatrix *mat, int nrows, int ncols) {
+static void pluto_matrix_resize(PlutoMatrix *mat, int nrows, int ncols) {
   int i;
 
   int alloc_nrows = PLMAX(nrows, mat->alloc_nrows);
@@ -327,7 +327,7 @@ PlutoMatrix *pluto_matrix_product(const PlutoMatrix *mat1,
 }
 
 /* Converts matrix to row-echelon form in-place */
-PlutoMatrix *pluto_matrix_to_row_echelon(PlutoMatrix *mat) {
+static PlutoMatrix *pluto_matrix_to_row_echelon(PlutoMatrix *mat) {
   int i, j, k, r;
   int64_t _lcm, factor1;
 
