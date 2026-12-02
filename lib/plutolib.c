@@ -322,7 +322,7 @@ pluto_schedules_to_isl(PlutoProg *prog, __isl_take isl_space *space,
 /// are not set to NULL.
 static PlutoProg *pluto_prog_from_isl_domains_dependences(
     __isl_take isl_union_set *domains, __isl_take isl_union_map *dependences,
-    __isl_take __isl_take isl_union_map *reads, isl_union_map *writes,
+    __isl_take isl_union_map *reads, __isl_take isl_union_map *writes,
     PlutoContext *context) {
   PlutoProg *prog = pluto_prog_alloc(context);
 
@@ -369,9 +369,9 @@ static PlutoProg *pluto_prog_from_isl_domains_dependences(
       isl_union_map_free(reads_s);
       isl_union_map_free(writes_s);
     }
-    isl_union_map_free(reads);
-    isl_union_map_free(writes);
   }
+  isl_union_map_free(reads);
+  isl_union_map_free(writes);
 
   prog->ndeps = 0;
   isl_union_map_foreach_map(dependences, &isl_map_count, &prog->ndeps);
@@ -435,7 +435,7 @@ __isl_give isl_union_map *pluto_schedule(__isl_take isl_union_map *schedules,
                                          __isl_take isl_union_map *reads,
                                          __isl_take isl_union_map *writes,
                                          PlutoContext *context) {
-  isl_union_map *dep_raw, *dep_war, *dep_waw, *dep_rar;
+  isl_union_map *dep_raw, *dep_war, *dep_waw, *dep_rar = NULL;
 
   isl_union_map *empty = isl_union_map_empty(isl_union_map_get_space(reads));
 
@@ -444,6 +444,7 @@ __isl_give isl_union_map *pluto_schedule(__isl_take isl_union_map *schedules,
   compute_deps_isl(reads, writes, schedules, empty, &dep_raw, &dep_war,
                    &dep_waw, &dep_rar, NULL, NULL, options);
   isl_union_map_free(empty);
+  isl_union_map_free(dep_rar);
 
   isl_union_map *dependences = isl_union_map_union(dep_raw, dep_war);
   dependences = isl_union_map_union(dependences, dep_waw);
@@ -501,13 +502,21 @@ pluto_schedule_and_get_remapping(__isl_take isl_union_set *domains,
 }
 
 /// A version of pluto_schedule to get the schedule, parallel loops and
-/// remapping all in one shot.
-__isl_give isl_union_map *pluto_parallel_schedule_with_remapping(
+/// remapping all in one shot. Parallel loops are only computed if the
+/// 'parallel' option is set. The statements the returned loops point to are
+/// freed along with the PlutoProg; only the depths of the loops can be used. On
+/// failure, NULL is returned, '*remap' is set to NULL, and there are no
+/// parallel loops.
+static __isl_give isl_union_map *pluto_parallel_schedule_with_remapping(
     __isl_take isl_union_set *domains, __isl_take isl_union_map *dependences,
     Ploop ***ploops, unsigned *nploops, Remapping **remap,
     PlutoContext *context) {
   isl_ctx *ctx = isl_union_set_get_ctx(domains);
   isl_space *space = isl_union_set_get_space(domains);
+
+  *ploops = NULL;
+  *nploops = 0;
+  *remap = NULL;
 
   PlutoProg *prog = pluto_prog_from_isl_domains_dependences(
       domains, dependences, NULL, NULL, context);
@@ -518,6 +527,7 @@ __isl_give isl_union_map *pluto_parallel_schedule_with_remapping(
   if (pluto_schedule_prog(prog)) {
     /* Failure */
     pluto_prog_free(prog);
+    isl_space_free(space);
 
     if (!context->options->silent) {
       printf("[libpluto] failure, returning NULL schedules\n");
@@ -525,13 +535,14 @@ __isl_give isl_union_map *pluto_parallel_schedule_with_remapping(
     return NULL;
   }
 
-  Remapping *remapping = pluto_get_remapping(prog);
-  *remap = remapping;
+  *remap = pluto_get_remapping(prog);
+
+  if (context->options->parallel)
+    *ploops = pluto_get_dom_parallel_loops(prog, nploops);
 
   isl_union_map *schedules = pluto_schedules_to_isl(prog, space, ctx);
 
   pluto_prog_free(prog);
-  isl_space_free(space);
 
   return schedules;
 }
@@ -550,8 +561,7 @@ void pluto_schedule_str(const char *domains_str, const char *dependences_str,
                         Remapping **remapping_ptr, PlutoContext *context) {
   isl_ctx *ctx = isl_ctx_alloc();
   Ploop **ploop;
-  unsigned nploop = 0, i;
-  Remapping *remapping;
+  unsigned nploop;
 
   isl_union_set *domains = isl_union_set_read_from_str(ctx, domains_str);
   isl_union_map *dependences =
@@ -559,43 +569,37 @@ void pluto_schedule_str(const char *domains_str, const char *dependences_str,
 
   assert(remapping_ptr != NULL);
   isl_union_map *schedule = pluto_parallel_schedule_with_remapping(
-      domains, dependences, &ploop, &nploop, &remapping, context);
-  *remapping_ptr = remapping;
+      domains, dependences, &ploop, &nploop, remapping_ptr, context);
+
+  if (!schedule) {
+    *schedules_str_buffer_ptr = NULL;
+    if (context->options->parallel)
+      p_loops[0] = NULL;
+    isl_ctx_free(ctx);
+    return;
+  }
 
   if (context->options->parallel) {
-    if (!context->options->silent) {
-      pluto_loops_print(ploop, nploop);
+    // The result is a csv list: the number of parallel loops followed by their
+    // dimensions. An unsigned int has at most 10 digits; account for a comma
+    // (or the null character) after each.
+    size_t size = 11 * (nploop + 1);
+    p_loops[0] = (char *)malloc(size);
+    size_t len = snprintf(p_loops[0], size, "%u", nploop);
+    for (unsigned i = 0; i < nploop; i++) {
+      len += snprintf(p_loops[0] + len, size - len, ",%u", ploop[i]->depth + 1);
     }
-
-    // NOTE: assuming max 4 digits
-    // number of parallel loops
-    char *str = (char *)(malloc(sizeof(char) * 5));
-    sprintf(str, "%d", nploop);
-
-    // NOTE: assuming max 4 digits per integer, and 1 char for comma
-    // 1 place for 'nploop' int itself, and nploop places for the rest
-    p_loops[0] = (char *)malloc(sizeof(char) * 6 * (nploop + 1));
-    strcpy(p_loops[0], str);
-
-    for (i = 1; i < nploop + 1; i++) {
-      // the result is a csv list
-      strcat(p_loops[0], ",");
-      // add the i'th parallel loop dim
-      sprintf(str, "%d", ploop[i - 1]->depth + 1);
-      strcat(p_loops[0], str);
-    }
+    pluto_loops_free(ploop, nploop);
   }
 
   isl_printer *printer = isl_printer_to_str(ctx);
-  isl_printer_print_union_map(printer, schedule);
+  printer = isl_printer_print_union_map(printer, schedule);
 
   *schedules_str_buffer_ptr = isl_printer_get_str(printer);
   assert(*schedules_str_buffer_ptr != NULL && "isl printer providing empty"
                                               " string");
 
   isl_printer_free(printer);
-  isl_union_set_free(domains);
-  isl_union_map_free(dependences);
   isl_union_map_free(schedule);
 
   isl_ctx_free(ctx);
@@ -611,10 +615,17 @@ void pluto_get_remapping_str(const char *domains_str,
 
   Remapping *remapping_l =
       pluto_schedule_and_get_remapping(domains, dependences, context);
-  *remapping = *remapping_l;
-  free(remapping_l);
+  if (remapping_l) {
+    *remapping = *remapping_l;
+    free(remapping_l);
+  } else {
+    /* Failure: an empty remapping */
+    remapping->nstmts = 0;
+    remapping->stmt_inv_matrices = NULL;
+    remapping->stmt_divs = NULL;
+  }
   isl_ctx_free(ctx);
-};
+}
 
 void pluto_remapping_free(Remapping remapping) {
   for (int i = 0; i < remapping.nstmts; ++i) {
