@@ -324,14 +324,11 @@ void pluto_dep_free(Dep *dep) {
   pluto_constraints_free(dep->dpolytope);
   pluto_constraints_free(dep->bounding_poly);
   pluto_constraints_free(dep->depsat_poly);
-  if (dep->dirvec) {
-    free(dep->dirvec);
-  }
-  if (dep->dirvec) {
-    free(dep->satvec);
-  }
+  free(dep->dirvec);
+  free(dep->satvec);
   pluto_constraints_free(dep->cst);
   pluto_constraints_free(dep->bounding_cst);
+  pluto_constraints_free(dep->src_unique_dpolytope);
   free(dep);
 }
 
@@ -520,13 +517,12 @@ isl_basic_map_extract_access_func(__isl_take isl_basic_map *bmap, void *user) {
       isl_pw_aff_free(pw_aff);
     } else {
       // Multi-valued map for access function? Setting this to zero.
-      pluto_matrix_add_row(acc_mat, 0);
-      pluto_matrix_zero_row(acc_mat, 0);
+      pluto_matrix_add_row(acc_mat, acc_mat->nrows);
     }
   }
   (*info->accs)[info->index] = (PlutoAccess *)malloc(sizeof(PlutoAccess));
   PlutoAccess *acc = (*info->accs)[info->index];
-  acc->name = strdup(isl_basic_map_get_tuple_name(bmap, isl_dim_out));
+  acc->name = strdup(isl_map_get_tuple_name(map, isl_dim_out));
   acc->mat = acc_mat;
   info->index++;
   isl_map_free(map);
@@ -683,8 +679,10 @@ void compute_deps_isl(__isl_keep isl_union_map *reads,
     *dep_waw = isl_union_map_coalesce(*dep_waw);
 
     if (options->lastwriter) {
-      *trans_dep_war = isl_union_map_coalesce(*trans_dep_war);
-      *trans_dep_waw = isl_union_map_coalesce(*trans_dep_waw);
+      if (trans_dep_war)
+        *trans_dep_war = isl_union_map_coalesce(*trans_dep_war);
+      if (trans_dep_waw)
+        *trans_dep_waw = isl_union_map_coalesce(*trans_dep_waw);
     }
   }
 }
@@ -696,10 +694,13 @@ int read_codegen_context_from_file(PlutoConstraints *codegen_context) {
   if (fp) {
     IF_DEBUG(printf("[Pluto] Reading from codegen.context\n"););
     PlutoConstraints *cc = pluto_constraints_read(fp, context);
+    fclose(fp);
     if (cc && cc->ncols == codegen_context->ncols) {
       pluto_constraints_add(codegen_context, cc);
+      pluto_constraints_free(cc);
       return 0;
     }
+    pluto_constraints_free(cc);
     IF_DEBUG(printf("[WARNING] Failed to read from codegen.context\n"););
   }
 
@@ -1080,7 +1081,7 @@ void pluto_stmt_add_dim(Stmt *stmt, unsigned pos, int time_pos,
 void pluto_stmt_remove_dim(Stmt *stmt, unsigned pos, PlutoProg *prog) {
   int npar = stmt->domain->ncols - (int)stmt->dim - 1;
 
-  assert(pos <= stmt->dim);
+  assert(pos < stmt->dim);
   assert(stmt->dim + npar + 1 == stmt->domain->ncols);
 
   pluto_constraints_remove_dim(stmt->domain, pos);
