@@ -1011,8 +1011,9 @@ int64_t *pluto_constraints_lexmin(const PlutoConstraints *cst, int negvar) {
 #ifdef GLPK
 /* Constructs constraints for glpk problem in-memory.  Assumes that there
  * are no rows or cols in glp_prob lp.*/
-void set_glpk_constraints_from_pluto_constraints(glp_prob *lp,
-                                                 const PlutoConstraints *cst) {
+static void
+set_glpk_constraints_from_pluto_constraints(glp_prob *lp,
+                                            const PlutoConstraints *cst) {
   int i, j, k, nrows, ncols, non_zero;
   int *row, *col;
   double *coeff;
@@ -1058,7 +1059,7 @@ void set_glpk_constraints_from_pluto_constraints(glp_prob *lp,
 
 /* Retrives ilp solution from the input glpk problem.
  * Assumes that the optimal solution exists and has been found*/
-double *get_lp_solution_from_glpk_problem(glp_prob *lp) {
+static double *get_lp_solution_from_glpk_problem(glp_prob *lp) {
   int ncols = glp_get_num_cols(lp);
   double *sol = (double *)malloc(sizeof(double) * ncols);
   for (int i = 0; i < glp_get_num_cols(lp); i++) {
@@ -1070,8 +1071,8 @@ double *get_lp_solution_from_glpk_problem(glp_prob *lp) {
 
 /* Retrives ilp solution from the input glpk problem.
  * Assumes that the optimal solution exists and has been found*/
-int64_t *get_ilp_solution_from_glpk_problem(glp_prob *lp,
-                                            PlutoContext *context) {
+static int64_t *get_ilp_solution_from_glpk_problem(glp_prob *lp,
+                                                   PlutoContext *context) {
   int i, ncols;
   int64_t *sol;
 
@@ -1088,7 +1089,7 @@ int64_t *get_ilp_solution_from_glpk_problem(glp_prob *lp,
 
 /* Set glpk problem parameters.
  * Checks feasibility of the LP problem using simplex */
-void set_glpk_problem_params(glp_prob *lp, PlutoContext *context) {
+static void set_glpk_problem_params(glp_prob *lp, PlutoContext *context) {
   PlutoOptions *options = context->options;
   if (!options->moredebug) {
     glp_term_out(GLP_OFF);
@@ -1099,7 +1100,6 @@ void set_glpk_problem_params(glp_prob *lp, PlutoContext *context) {
   parm.presolve = GLP_ON;
 
   parm.msg_lev = GLP_MSG_OFF;
-  IF_MORE_DEBUG(parm.msg_lev = GLP_MSG_ON;);
   IF_MORE_DEBUG(parm.msg_lev = GLP_MSG_ALL;);
 
   glp_scale_prob(lp, GLP_SF_AUTO);
@@ -1107,8 +1107,8 @@ void set_glpk_problem_params(glp_prob *lp, PlutoContext *context) {
   glp_simplex(lp, &parm);
 }
 
-void find_optimal_solution_glpk(glp_prob *lp, double tol,
-                                PlutoContext *context) {
+static void find_optimal_solution_glpk(glp_prob *lp, double tol,
+                                       PlutoContext *context) {
   glp_iocp iocp;
   glp_init_iocp(&iocp);
   /* The default is 1e-5; one may need to reduce it even further
@@ -1117,7 +1117,6 @@ void find_optimal_solution_glpk(glp_prob *lp, double tol,
   IF_MORE_DEBUG(printf("Setting GLPK integer tolerance to %e\n", iocp.tol_int));
 
   iocp.msg_lev = GLP_MSG_OFF;
-  IF_MORE_DEBUG(iocp.msg_lev = GLP_MSG_ON;);
   IF_MORE_DEBUG(iocp.msg_lev = GLP_MSG_ALL;);
 
   /* Find optimal solution */
@@ -1125,7 +1124,7 @@ void find_optimal_solution_glpk(glp_prob *lp, double tol,
 }
 
 /* Returns 0 if a solution was found else returns 1 */
-int pluto_constraints_solve_glpk(glp_prob *lp, PlutoContext *context) {
+static int pluto_constraints_solve_glpk(glp_prob *lp, PlutoContext *context) {
   set_glpk_problem_params(lp, context);
   int lp_status = glp_get_status(lp);
 
@@ -1155,7 +1154,8 @@ int pluto_constraints_solve_glpk(glp_prob *lp, PlutoContext *context) {
   return 0;
 }
 
-double *pluto_mip_scale_solutions_glpk(glp_prob *ilp, PlutoContext *context) {
+static double *pluto_mip_scale_solutions_glpk(glp_prob *ilp,
+                                              PlutoContext *context) {
   double *scale_sols;
 
   set_glpk_problem_params(ilp, context);
@@ -1183,9 +1183,9 @@ double *pluto_mip_scale_solutions_glpk(glp_prob *ilp, PlutoContext *context) {
   return scale_sols;
 }
 
-glp_prob *get_scaling_lp_glpk(double *fpsol, int num_sols, double **val,
-                              int **index, int npar, int num_ccs,
-                              PlutoContext *context) {
+static glp_prob *get_scaling_lp_glpk(double *fpsol, int num_sols, double **val,
+                                     int **index, int npar, int num_ccs,
+                                     PlutoContext *context) {
   PlutoOptions *options = context->options;
   int i, num_rows, num_sols_to_be_scaled, col_num;
   glp_prob *lp;
@@ -1233,7 +1233,8 @@ glp_prob *get_scaling_lp_glpk(double *fpsol, int num_sols, double **val,
   return lp;
 }
 
-void set_glpk_objective_from_pluto_matrix(glp_prob *lp, PlutoMatrix *obj) {
+static void set_glpk_objective_from_pluto_matrix(glp_prob *lp,
+                                                 PlutoMatrix *obj) {
   int j;
   for (j = 0; j < obj->ncols; j++) {
     glp_set_obj_coef(lp, j + 1, (double)obj->val[0][j]);
@@ -1291,8 +1292,13 @@ int64_t *pluto_prog_constraints_lexmin_glpk(const PlutoConstraints *cst,
     lp = get_scaling_lp_glpk(fpsol, num_sols, val, index, npar, num_ccs,
                              cst->context);
 
+    /* 'lp' is deleted if there is no solution */
     scale_sols = pluto_mip_scale_solutions_glpk(lp, context);
-    int64_t *sol = (int64_t *)malloc(sizeof(int64_t) * (num_sols));
+    if (!scale_sols) {
+      free(fpsol);
+      return NULL;
+    }
+    sol = (int64_t *)malloc(sizeof(int64_t) * (num_sols));
 
     /* Ideally u and w have to be set to be computed on a per CC basis. Since it
      * is not
@@ -1308,7 +1314,7 @@ int64_t *pluto_prog_constraints_lexmin_glpk(const PlutoConstraints *cst,
       }
     }
 
-    for (int j = 0; j < npar + 1; j++) {
+    for (j = 0; j < npar + 1; j++) {
       sol[j] = max_scale_factor * (int64_t)round(fpsol[j]);
     }
 
