@@ -65,7 +65,7 @@ typedef PlutoConstraints Hyperplane;
 extern "C" {
 #endif
 
-PlutoConstraints *pluto_constraints_alloc(int nrows, int ncols,
+PlutoConstraints *pluto_constraints_alloc(int max_rows, int max_cols,
                                           PlutoContext *context);
 void pluto_constraints_free(PlutoConstraints *);
 PlutoConstraints *pluto_constraints_from_equalities(const PlutoMatrix *mat);
@@ -79,7 +79,7 @@ PlutoConstraints *pluto_constraints_copy_single(PlutoConstraints *dest,
 PlutoConstraints *pluto_constraints_dup(const PlutoConstraints *src);
 PlutoConstraints *pluto_constraints_dup_single(const PlutoConstraints *src);
 
-void fourier_motzkin_eliminate(PlutoConstraints *, unsigned n);
+void fourier_motzkin_eliminate(PlutoConstraints *cst, unsigned pos);
 void fourier_motzkin_eliminate_smart(PlutoConstraints *cst, unsigned pos);
 
 PlutoMatrix *pluto_constraints_to_pip_matrix(const PlutoConstraints *cst,
@@ -144,9 +144,9 @@ pluto_constraints_unionize_simple(PlutoConstraints *cst1,
 PlutoConstraints *pluto_constraints_intersect_isl(PlutoConstraints *cst1,
                                                   const PlutoConstraints *cst2);
 
-int pluto_constraints_get_const_ub(const PlutoConstraints *cnst, int depth,
+int pluto_constraints_get_const_ub(const PlutoConstraints *cnst, int pos,
                                    int64_t *ub);
-int pluto_constraints_get_const_lb(const PlutoConstraints *cnst, int depth,
+int pluto_constraints_get_const_lb(const PlutoConstraints *cnst, int pos,
                                    int64_t *lb);
 
 int pluto_constraints_is_empty(const PlutoConstraints *cst);
@@ -171,11 +171,11 @@ isl_basic_set_to_pluto_constraints(__isl_keep isl_basic_set *bset,
 PlutoConstraints *
 isl_basic_map_to_pluto_constraints(__isl_keep isl_basic_map *bmap,
                                    PlutoContext *context);
-int isl_basic_map_to_pluto_constraints_func_arg(__isl_keep isl_basic_map *bmap,
+int isl_basic_map_to_pluto_constraints_func_arg(__isl_take isl_basic_map *bmap,
                                                 void *user);
 __isl_give isl_basic_map *
 isl_basic_map_from_pluto_constraints(isl_ctx *ctx, const PlutoConstraints *cst,
-                                     int n_par, int n_in, int n_out);
+                                     int n_in, int n_out, int n_par);
 void pluto_constraints_remove_names_single(PlutoConstraints *cst);
 
 int pluto_constraints_best_elim_candidate(const PlutoConstraints *cst,

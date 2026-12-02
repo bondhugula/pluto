@@ -12,10 +12,10 @@
 #ifndef PROGRAM_H
 #define PROGRAM_H
 
-// Not replacing this with a forward declaration due to use of enum types
-// PlutoStmtType and PlutoHypType.
 #include <stdio.h>
 
+// Not replacing this with a forward declaration due to use of enum types
+// PlutoStmtType and PlutoHypType.
 #include "pluto.h"
 
 #include "isl/ctx.h"
@@ -26,20 +26,16 @@
 extern "C" {
 #endif
 
-typedef struct plutoOptions PlutoOptions;
-
 // Helper to extract access info from ISL structures.
 struct pluto_access_meta_info {
   /* Pointer to an array of accesses */
   PlutoAccess ***accs;
   unsigned index;
-  unsigned stmt_dim;
-  int npar;
   PlutoContext *context;
 };
 
 Stmt *pluto_stmt_alloc(unsigned dim, const PlutoConstraints *domain,
-                       const PlutoMatrix *mat);
+                       const PlutoMatrix *trans);
 void pluto_stmt_free(Stmt *stmt);
 Stmt *pluto_stmt_dup(const Stmt *stmt);
 
@@ -57,11 +53,12 @@ void pluto_prog_free(PlutoProg *prog);
 void pluto_prog_add_param(PlutoProg *prog, const char *param, int pos);
 
 void pluto_stmt_add_dim(Stmt *stmt, unsigned pos, int time_pos,
-                        const char *iter, PlutoHypType type, PlutoProg *prog);
+                        const char *iter, PlutoHypType hyp_type,
+                        PlutoProg *prog);
 void pluto_stmt_remove_dim(Stmt *stmt, unsigned pos, PlutoProg *prog);
-void pluto_prog_add_hyperplane(PlutoProg *prog, int pos, PlutoHypType type);
+void pluto_prog_add_hyperplane(PlutoProg *prog, int pos, PlutoHypType hyp_type);
 
-PlutoMatrix *pluto_stmt_get_remapping(const Stmt *stmt, int **strides);
+PlutoMatrix *pluto_stmt_get_remapping(const Stmt *stmt, int **divs);
 
 bool pluto_is_hyperplane_scalar(const Stmt *stmt, int level);
 bool pluto_is_depth_scalar(Ploop *loop, int depth);
@@ -96,15 +93,17 @@ void pluto_remove_stmt(PlutoProg *prog, unsigned stmt_id);
 
 int pluto_prog_get_largest_const_in_domains(const PlutoProg *prog);
 
-void compute_deps_isl(isl_union_map *reads, isl_union_map *writes,
-                      isl_union_map *schedule, isl_union_map *empty,
-                      isl_union_map **dep_raw, isl_union_map **dep_war,
-                      isl_union_map **dep_waw, isl_union_map **dep_rar,
-                      isl_union_map **trans_dep_war,
+void compute_deps_isl(__isl_keep isl_union_map *reads,
+                      __isl_keep isl_union_map *writes,
+                      __isl_keep isl_union_map *schedule,
+                      __isl_keep isl_union_map *empty, isl_union_map **dep_raw,
+                      isl_union_map **dep_war, isl_union_map **dep_waw,
+                      isl_union_map **dep_rar, isl_union_map **trans_dep_war,
                       isl_union_map **trans_dep_waw, PlutoOptions *options);
 
-void extract_accesses_for_pluto_stmt(Stmt *stmt, isl_union_map *reads,
-                                     isl_union_map *writes,
+void extract_accesses_for_pluto_stmt(Stmt *stmt,
+                                     __isl_keep isl_union_map *reads,
+                                     __isl_keep isl_union_map *writes,
                                      PlutoContext *context);
 isl_stat isl_map_extract_access_func(__isl_take isl_map *map, void *user);
 

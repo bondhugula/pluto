@@ -556,10 +556,8 @@ void extract_accesses_for_pluto_stmt(Stmt *stmt,
 
   int npar = stmt->domain->ncols - stmt->dim - 1;
 
-  struct pluto_access_meta_info e_reads = {&stmt->reads, 0, stmt->dim, npar,
-                                           context};
-  struct pluto_access_meta_info e_writes = {&stmt->writes, 0, stmt->dim, npar,
-                                            context};
+  struct pluto_access_meta_info e_reads = {&stmt->reads, 0, context};
+  struct pluto_access_meta_info e_writes = {&stmt->writes, 0, context};
 
   if (stmt->nreads > 0) {
     stmt->reads = (PlutoAccess **)malloc(stmt->nreads * sizeof(PlutoAccess *));
