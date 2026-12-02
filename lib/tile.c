@@ -42,14 +42,15 @@ static int read_tile_sizes(int *tile_sizes, int *second_level_tile_size_ratios,
     num_tile_dims = options->lt - options->ft + 1;
   }
 
-  for (i = 0; i < num_tile_dims && !feof(tsfile); i++) {
+  for (i = 0; i < num_tile_dims; i++) {
     for (j = 0; j < nstmts; j++) {
       if (pluto_is_hyperplane_loop(stmts[j], firstLoop + i))
         break;
     }
     int loop = (j < nstmts);
     if (loop) {
-      fscanf(tsfile, "%d", &tile_sizes[i]);
+      if (fscanf(tsfile, "%d", &tile_sizes[i]) != 1)
+        break;
     } else {
       /* Size set for scalar dimension doesn't matter */
       tile_sizes[i] = 42;
@@ -62,9 +63,9 @@ static int read_tile_sizes(int *tile_sizes, int *second_level_tile_size_ratios,
     return 0;
   }
 
-  i = 0;
-  while (i < num_tile_dims && !feof(tsfile)) {
-    fscanf(tsfile, "%d", &second_level_tile_size_ratios[i++]);
+  for (i = 0; i < num_tile_dims; i++) {
+    if (fscanf(tsfile, "%d", &second_level_tile_size_ratios[i]) != 1)
+      break;
   }
 
   if (i < num_tile_dims) {
@@ -72,7 +73,7 @@ static int read_tile_sizes(int *tile_sizes, int *second_level_tile_size_ratios,
       printf("WARNING: not enough second level tile sizes provided; using "
              "default\n");
     for (i = 0; i < num_tile_dims; i++) {
-      second_level_tile_size_ratios[i] = 8;
+      second_level_tile_size_ratios[i] = DEFAULT_SECOND_LEVEL_TILE_SIZE_RATIO;
     }
   }
 
@@ -126,8 +127,8 @@ void pluto_tile_band(PlutoProg *prog, Band *band, int *tile_sizes) {
        * NOTE: tile shape info comes in here */
 
       /* 1.1 Add additional dimensions */
-      char iter[6];
-      sprintf(iter, "zT%d", stmt->dim);
+      char iter[13];
+      snprintf(iter, sizeof(iter), "zT%u", stmt->dim);
 
       PlutoHypType hyp_type =
           (stmt->hyp_types[depth + depth - firstD] == H_SCALAR)
@@ -251,28 +252,18 @@ void pluto_tile(PlutoProg *prog) {
   /* Now, we are ready to tile */
   if (options->lt >= 0 && options->ft >= 0) {
     /* User option specified tiling */
-
     assert(options->ft <= prog->num_hyperplanes - 1);
     assert(options->lt <= prog->num_hyperplanes - 1);
     assert(options->ft <= options->lt);
+  }
 
-    // Tiling for the first level.
-    pluto_tile_scattering_dims(prog, bands, nbands, false);
+  // Tiling for the first level.
+  pluto_tile_scattering_dims(prog, bands, nbands, false);
+  num_tiled_levels++;
+  if (options->second_level_tile) {
+    // Tile for another level.
+    pluto_tile_scattering_dims(prog, bands, nbands, true);
     num_tiled_levels++;
-
-    if (options->second_level_tile) {
-      pluto_tile_scattering_dims(prog, bands, nbands, true);
-      num_tiled_levels++;
-    }
-  } else {
-    // Tiling for the first level.
-    pluto_tile_scattering_dims(prog, bands, nbands, false);
-    num_tiled_levels++;
-    if (options->second_level_tile) {
-      // Tile for another level.
-      pluto_tile_scattering_dims(prog, bands, nbands, true);
-      num_tiled_levels++;
-    }
   }
 
   /* Detect properties after tiling */
@@ -293,7 +284,7 @@ void pluto_tile(PlutoProg *prog) {
       pluto_compute_dep_directions(prog);
       pluto_compute_dep_satisfaction(prog);
       if (!options->silent) {
-        printf("[Pluto] After intra_tile reschedule\n");
+        printf("[Pluto] After diamond tile reschedule\n");
         pluto_transformations_pretty_print(prog);
       }
     }
