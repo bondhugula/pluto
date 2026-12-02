@@ -36,8 +36,11 @@ int has_spatial_reuse(Stmt *stmt, PlutoAccess *acc, int depth) {
   assert(depth <= (int)newacc->ncols - 1);
 
   /* Scalars */
-  if (newacc->nrows == 0)
+  if (newacc->nrows == 0) {
+    pluto_matrix_free(newacc);
+    free(divs);
     return 0;
+  }
 
   for (int i = 0; i < (int)newacc->nrows - 1; i++) {
     /* No spatial reuse when the func is varying at a non-innermost dim */
@@ -317,7 +320,7 @@ static bool make_parallel_loop_innermost(Band *band, unsigned num_tiled_levels,
   unsigned nloops;
   Ploop **loops = pluto_get_loops_under(band->loop->stmts, band->loop->nstmts,
                                         depth, prog, &nloops);
-  pluto_loops_print(loops, nloops);
+  IF_DEBUG(pluto_loops_print(loops, nloops););
   unsigned nploops = 0;
   Ploop **par_loops = (Ploop **)malloc(nloops * sizeof(Ploop *));
   unsigned innermost_loop_depth = band->loop->depth;
@@ -329,21 +332,21 @@ static bool make_parallel_loop_innermost(Band *band, unsigned num_tiled_levels,
       innermost_loop_depth = loops[i]->depth;
     }
   }
-  if (nploops == 0) {
-    return false;
-  }
 
+  bool retval = false;
   Ploop *best_loop = get_best_vectorizable_loop(par_loops, nploops, prog);
   if (best_loop && !pluto_loop_is_innermost(best_loop, prog)) {
     IF_DEBUG(printf("[pluto] intra_tile_opt: loop to be made innermost: "););
-    pluto_loop_print(best_loop);
+    IF_DEBUG(pluto_loop_print(best_loop););
 
     bool move_across_scalar_hyperplanes = true;
     pluto_make_innermost_loop(best_loop, innermost_loop_depth + 1,
                               move_across_scalar_hyperplanes, prog);
-    return true;
+    retval = true;
   }
-  return false;
+  free(par_loops);
+  pluto_loops_free(loops, nloops);
+  return retval;
 }
 
 /// Optimize the intra-tile loop order for locality and vectorization.
