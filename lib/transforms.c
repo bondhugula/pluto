@@ -46,13 +46,9 @@ void pluto_stmt_loop_interchange(Stmt *stmt, int level1, int level2) {
 }
 
 void pluto_sink_transformation(Stmt *stmt, unsigned pos) {
-  int npar = stmt->domain->ncols - stmt->dim - 1;
-
-  assert(pos <= stmt->trans->nrows);
-  assert(stmt->dim + npar + 1 == stmt->domain->ncols);
-
   /* Stmt should always have a transformation */
   assert(stmt->trans != NULL);
+  assert(pos <= stmt->trans->nrows);
 
   pluto_matrix_add_row(stmt->trans, pos);
 
