@@ -80,7 +80,7 @@ void pluto_loops_free(Ploop **loops, int nloops) {
  * necessary */
 static Ploop **pluto_loops_cat(Ploop **dest, int num1, Ploop **src, int num2) {
   assert(num1 >= 0 && num2 >= 0);
-  if (num1 == 0 && num2 == 0) {
+  if (num2 == 0) {
     return dest;
   }
   dest = (Ploop **)realloc(dest, (num1 + num2) * sizeof(Ploop *));

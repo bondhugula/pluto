@@ -211,16 +211,22 @@ static int64_t *pluto_check_supernode(const Stmt *stmt, unsigned pos,
   return tile_hyp;
 }
 
-/// Returns true if the input loop is a tile space loop.
+/// Returns true if the input loop is a tile space loop, i.e., if its hyperplane
+/// only involves domain dimensions that are supernodes.
 bool is_tile_space_loop(Ploop *loop, const PlutoProg *prog) {
-  int tile_size;
-  int64_t *tiling_hyp =
-      pluto_check_supernode(loop->stmts[0], loop->depth, &tile_size);
-  if (tiling_hyp == NULL) {
-    return false;
+  const Stmt *stmt = loop->stmts[0];
+  bool has_supernode = false;
+  for (unsigned i = 0; i < stmt->dim; i++) {
+    if (stmt->trans->val[loop->depth][i] == 0)
+      continue;
+    int tile_size;
+    int64_t *tiling_hyp = pluto_check_supernode(stmt, i, &tile_size);
+    if (tiling_hyp == NULL)
+      return false;
+    free(tiling_hyp);
+    has_supernode = true;
   }
-  free(tiling_hyp);
-  return true;
+  return has_supernode;
 }
 
 static int is_skewed(int64_t *func, int len) {
