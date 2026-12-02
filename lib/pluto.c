@@ -1025,6 +1025,9 @@ void pluto_print_depsat_vectors(PlutoProg *prog, int levels) {
   printf("\nSatisfaction vectors for transformed program\n");
 
   for (i = 0; i < prog->ndeps; i++) {
+    /* Satisfaction isn't computed for RAR dependences */
+    if (IS_RAR(deps[i]->type))
+      continue;
     assert(deps[i]->satvec != NULL);
     printf("Dep %d: S%d to S%d: ", i + 1, deps[i]->src + 1, deps[i]->dest + 1);
     printf("(");
@@ -1046,6 +1049,9 @@ void pluto_print_dep_directions(PlutoProg *prog) {
   printf("\nDirection vectors for transformed program\n");
 
   for (i = 0; i < ndeps; i++) {
+    /* Satisfaction isn't computed for RAR dependences */
+    if (IS_RAR(deps[i]->type))
+      continue;
     printf("Dep %d: S%d to S%d: ", i + 1, deps[i]->src + 1, deps[i]->dest + 1);
     printf("(");
     for (j = 0; j < nlevels; j++) {
@@ -1058,24 +1064,17 @@ void pluto_print_dep_directions(PlutoProg *prog) {
     }
     printf("), sat level: %d", deps[i]->satisfaction_level);
 
-    for (j = 0; j < nlevels; j++) {
-      if (deps[i]->dirvec[j] > 0) {
-        break;
-      }
-      /* Just because this is not printed does not mean a dependence has
-       * not been violated; it could still be */
-      if (deps[i]->dirvec[j] < 0) {
-        printf("Dep %d violated: S%d to S%d\n", i, deps[i]->src + 1,
-               deps[i]->dest + 1);
-        printf("%d %d\n", deps[i]->satisfaction_level, deps[i]->satisfied);
-      } else if (deps[i]->dirvec[j] < 0) {
-        printf("Dep %d violated: S%d to S%d\n", i, deps[i]->src + 1,
-               deps[i]->dest + 1);
-        printf("%d %d\n", deps[i]->satisfaction_level, deps[i]->satisfied);
-      }
-    }
-
     printf("\n");
+
+    /* A dependence is violated if its first non-zero component is negative.
+     * Just because this is not printed does not mean a dependence has not been
+     * violated; it could still be (DEP_STAR) */
+    for (j = 0; j < nlevels && deps[i]->dirvec[j] == DEP_ZERO; j++)
+      ;
+    if (j < nlevels && deps[i]->dirvec[j] == DEP_MINUS) {
+      printf("Dep %d violated: S%d to S%d\n", i + 1, deps[i]->src + 1,
+             deps[i]->dest + 1);
+    }
   }
 }
 
@@ -1198,8 +1197,8 @@ void normalize_domains(PlutoProg *prog) {
       continue;
 
     for (j = 2 * nvar; j < 2 * nvar + npar; j++) {
-      int min = dpoly->val[0][j];
-      int max = dpoly->val[0][j];
+      int64_t min = dpoly->val[0][j];
+      int64_t max = dpoly->val[0][j];
       for (unsigned i = 1; i < dpoly->nrows; i++) {
         min = PLMIN(dpoly->val[i][j], min);
         max = PLMAX(dpoly->val[i][j], max);
@@ -1748,11 +1747,16 @@ int pluto_auto_transform(PlutoProg *prog) {
                    "transformation (if they exist)\n");
             /* Restore original ones */
             for (i = 0; i < nstmts; i++) {
+              pluto_matrix_free(stmts[i]->trans);
+              free(stmts[i]->hyp_types);
               stmts[i]->trans = orig_trans[i];
               stmts[i]->hyp_types = orig_hyp_types[i];
-              prog->num_hyperplanes = orig_num_hyperplanes;
-              prog->hProps = orig_hProps;
             }
+            free(orig_trans);
+            free(orig_hyp_types);
+            free(prog->hProps);
+            prog->num_hyperplanes = orig_num_hyperplanes;
+            prog->hProps = orig_hProps;
             return 1;
           }
         }
@@ -2150,7 +2154,9 @@ bool pluto_diamond_tile(PlutoProg *prog) {
         break;
     }
     if (s == band->loop->nstmts) {
-      printf("row normal\n");
+      IF_DEBUG(printf("[pluto] Concurrent start face is normal to all "
+                      "hyperplanes in the band\n"););
+      pluto_matrix_free(conc_start_faces);
       continue;
     }
 
