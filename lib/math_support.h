@@ -20,9 +20,9 @@
 typedef struct plutoContext PlutoContext;
 typedef struct pluto_matrix PlutoMatrix;
 
-#define PLMAX(a, b) ((a >= b) ? (a) : (b))
-#define PLMIN(a, b) ((a <= b) ? (a) : (b))
-#define PLABS(a) ((a >= 0) ? (a) : (-a))
+#define PLMAX(a, b) (((a) >= (b)) ? (a) : (b))
+#define PLMIN(a, b) (((a) <= (b)) ? (a) : (b))
+#define PLABS(a) (((a) >= 0) ? (a) : -(a))
 
 #if defined(__cplusplus)
 extern "C" {
@@ -46,7 +46,7 @@ void pluto_matrix_remove_row(PlutoMatrix *mat, int pos);
 void pluto_matrix_remove_col(PlutoMatrix *, int);
 void pluto_matrix_zero_row(PlutoMatrix *mat, int pos);
 
-void pluto_matrix_move_col(PlutoMatrix *mat, int r1, int r2);
+void pluto_matrix_move_col(PlutoMatrix *mat, int c1, int c2);
 void pluto_matrix_interchange_cols(PlutoMatrix *mat, int c1, int c2);
 void pluto_matrix_interchange_rows(PlutoMatrix *mat, int r1, int r2);
 

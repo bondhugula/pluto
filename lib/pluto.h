@@ -444,7 +444,7 @@ void pluto_add_hyperplane_from_ilp_solution(int64_t *sol, PlutoProg *prog);
 int pluto_auto_transform(PlutoProg *prog);
 int pluto_multicore_codegen(FILE *fp, FILE *outfp, const PlutoProg *prog);
 
-int find_permutable_hyperplanes(PlutoProg *prog, bool lin_ind_mode,
+int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
                                 int max_sols, int band_depth);
 
 DepDir get_dep_direction(const Dep *dep, const PlutoProg *prog, unsigned level);
@@ -482,7 +482,7 @@ Ploop **pluto_get_parallel_loops(const PlutoProg *prog, unsigned *nploops);
 Ploop **pluto_get_all_loops(const PlutoProg *prog, unsigned *num);
 Ploop **pluto_get_unroll_jam_loops(const PlutoProg *prog,
                                    unsigned *num_ujloops);
-Ploop **pluto_get_dom_parallel_loops(const PlutoProg *prog, unsigned *nploops);
+Ploop **pluto_get_dom_parallel_loops(const PlutoProg *prog, unsigned *ndploops);
 Band *pluto_get_parallel_band(Ploop *loop, const PlutoProg *prog,
                               int *innermost_split_level);
 void pluto_loop_print(const Ploop *loop);
@@ -512,10 +512,11 @@ Ploop **pluto_get_loops_under(Stmt **stmts, unsigned nstmts, unsigned depth,
 Ploop **pluto_get_loops_immediately_inner(Ploop *ploop, const PlutoProg *prog,
                                           unsigned *num);
 bool pluto_intra_tile_optimize(PlutoProg *prog, int is_tiled);
-bool pluto_intra_tile_optimize_band(Band *band, int is_tiled, PlutoProg *prog);
+bool pluto_intra_tile_optimize_band(Band *band, int num_tiled_levels,
+                                    PlutoProg *prog);
 PlutoMatrix *get_face_with_concurrent_start(PlutoProg *prog, Band *band);
 
-int pluto_is_band_innermost(const Band *band, int is_tiled,
+int pluto_is_band_innermost(const Band *band, int num_tiling_levels,
                             unsigned num_levels_introduced);
 Band **pluto_get_innermost_permutable_bands(const PlutoProg *prog,
                                             unsigned num_tiled_levels,
