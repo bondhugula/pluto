@@ -701,7 +701,7 @@ PlutoConstraints *get_per_cc_obj_sum_constraints(PlutoProg *prog) {
   for (int i = 0; i < npar + 1; i++) {
     obj_sum_cst->val[i][i] = 1;
     for (int j = 1; j <= num_ccs; j++) {
-      obj_sum_cst->val[i][j + i] = -1;
+      obj_sum_cst->val[i][j * (npar + 1) + i] = -1;
     }
   }
   return obj_sum_cst;
