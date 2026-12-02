@@ -764,7 +764,6 @@ PlutoProg *pluto_prog_alloc(PlutoContext *context) {
   prog->fcg_update_time = 0.0;
   prog->fcg_colour_time = 0.0;
   prog->fcg_dims_scale_time = 0.0;
-  prog->fcg_cst_alloc_time = 0.0;
   prog->stencil_check_time = 0.0;
 
   prog->tss_time = 0.0;

@@ -36,8 +36,8 @@ double *pluto_fusion_constraints_feasibility_solve(PlutoConstraints *cst,
 bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
                 PlutoProg *prog);
 void pluto_print_colours(int *colour, PlutoProg *prog);
-PlutoMatrix *par_preventing_adj_mat;
-PlutoMatrix *dep_dist_mat;
+static PlutoMatrix *par_preventing_adj_mat = NULL;
+static PlutoMatrix *dep_dist_mat = NULL;
 
 static double rtclock() {
   struct timezone Tzp;
@@ -152,12 +152,12 @@ void mark_parallel_sccs(int *colour, PlutoProg *prog) {
       /* If sol is null, test again with a precise satisfaction check */
       if (sol == NULL) {
         pluto_compute_dep_satisfaction_precise(prog);
-        pluto_transformations_pretty_print(prog);
+        IF_DEBUG(pluto_transformations_pretty_print(prog););
         ddg_update(prog->ddg, prog);
         ddg_compute_scc(prog);
         assert(num_sccs == prog->ddg->num_sccs);
-        free(permutecst);
-        free(indcst);
+        pluto_constraints_free(permutecst);
+        pluto_constraints_free(indcst);
         permutecst = get_scc_permutability_constraints(i, prog);
         indcst = dfp_get_scc_ortho_constraints(colour, i, prog);
         pluto_constraints_add(indcst, boundcst);
@@ -181,6 +181,7 @@ void mark_parallel_sccs(int *colour, PlutoProg *prog) {
        * to be found for the SCC */
       prog->ddg->sccs[i].is_parallel = 1;
     }
+    free(prog->ddg->sccs[i].sol);
     prog->ddg->sccs[i].sol = sol;
     if (permutecst != NULL) {
       pluto_constraints_free(permutecst);
@@ -245,11 +246,9 @@ void fcg_add_pairwise_edges(Graph *fcg, int v1, int v2, PlutoProg *prog,
 
   bool check_parallel = false;
 
-  double tstart = rtclock();
   assert(*conflicts != NULL);
   PlutoConstraints *conflictcst = *conflicts;
 
-  prog->fcg_cst_alloc_time += rtclock() - tstart;
   int row_offset = (int)conflictcst->nrows - CST_WIDTH + 1;
 
   for (int i = 0; i < ndeps; i++) {
@@ -321,12 +320,12 @@ void fcg_add_pairwise_edges(Graph *fcg, int v1, int v2, PlutoProg *prog,
           colour[fcg_offset2 + j] != current_colour) {
         continue;
       }
-      if (fcg->adj->val[fcg_offset1 + i][fcg_offset1 + i] == 1) {
+      if (fcg->adj->val[fcg_offset2 + j][fcg_offset2 + j] == 1) {
         fcg->adj->val[fcg_offset1 + i][fcg_offset2 + j] = 1;
         continue;
       }
 
-      /* Set the lower bound of i^th dimension of v1 to 1 */
+      /* Set the lower bound of j^th dimension of v2 to 1 */
       conflictcst->val[row_offset + dest_offset + j][CST_WIDTH - 1] = -1;
       conflictcst->is_eq[row_offset + dest_offset + j] = 0;
 
@@ -496,7 +495,7 @@ void fcg_scc_cluster_add_inter_scc_edges(Graph *fcg, int *colour,
         /* Set lb of dim1 of each statement in Scc 1 */
         for (int i = 0; i < sccs[scc1].size; i++) {
           int stmt1 = sccs[scc1].vertices[i];
-          if (dim1 > stmts[stmt1]->dim_orig) {
+          if (dim1 >= stmts[stmt1]->dim_orig) {
             continue;
           }
           int stmt1_offset = npar + 1 + (nvar + 1) * stmt1;
@@ -517,7 +516,7 @@ void fcg_scc_cluster_add_inter_scc_edges(Graph *fcg, int *colour,
           }
           for (int j = 0; j < sccs[scc2].size; j++) {
             int stmt2 = sccs[scc2].vertices[j];
-            if (dim2 <= stmts[stmt2]->dim_orig) {
+            if (dim2 < stmts[stmt2]->dim_orig) {
               int stmt2_offset = npar + 1 + (nvar + 1) * stmt2;
               inter_scc_cst
                   ->val[row_offset + stmt2_offset + dim2][CST_WIDTH - 1] = -1;
@@ -567,7 +566,7 @@ void fcg_scc_cluster_add_inter_scc_edges(Graph *fcg, int *colour,
            * each statement in SCC2 */
           for (int j = 0; j < sccs[scc2].size; j++) {
             int stmt2 = sccs[scc2].vertices[j];
-            if (dim2 <= stmts[stmt2]->dim_orig) {
+            if (dim2 < stmts[stmt2]->dim_orig) {
               int stmt2_offset = npar + 1 + (nvar + 1) * stmt2;
               inter_scc_cst
                   ->val[row_offset + stmt2_offset + dim2][CST_WIDTH - 1] = 0;
@@ -578,11 +577,11 @@ void fcg_scc_cluster_add_inter_scc_edges(Graph *fcg, int *colour,
         /* Reset lb of dim1 of each statement in Scc 1 */
         for (int i = 0; i < sccs[scc1].size; i++) {
           int stmt1 = sccs[scc1].vertices[i];
-          if (dim1 <= stmts[stmt1]->dim_orig) {
+          if (dim1 < stmts[stmt1]->dim_orig) {
             int stmt1_offset = npar + 1 + (nvar + 1) * stmt1;
             inter_scc_cst
                 ->val[row_offset + stmt1_offset + dim1][CST_WIDTH - 1] = 0;
-            inter_scc_cst->is_eq[row_offset + stmt1_offset + dim1] = -1;
+            inter_scc_cst->is_eq[row_offset + stmt1_offset + dim1] = 1;
           }
         }
       }
@@ -830,7 +829,7 @@ void fcg_scc_cluster_add_permute_preventing_edges(Graph *fcg, int *colour,
            * SCC*/
           for (int k = 0; k < sccs[i].size; k++) {
             int stmt_id = sccs[i].vertices[k];
-            if (j <= stmts[stmt_id]->dim_orig) {
+            if (j < stmts[stmt_id]->dim_orig) {
               int stmt_offset = npar + 1 + stmt_id * (nvar + 1) + j;
               coeff_bounds->is_eq[nrows + stmt_offset] = 1;
               coeff_bounds->val[nrows + stmt_offset][CST_WIDTH - 1] = 0;
@@ -860,10 +859,10 @@ void update_scc_cluster_fcg_between_sccs(Graph *fcg, int scc1, int scc2,
   if (options->fuse == kNoFuse) {
     for (int i = 0; i < num_sccs; i++) {
       int scc1_fcg_offset = sccs[i].fcg_scc_offset;
-      for (int dim1 = 0; dim1 <= sccs[i].max_dim; dim1++) {
+      for (int dim1 = 0; dim1 < sccs[i].max_dim; dim1++) {
         for (int j = 0; j < num_sccs; j++) {
           int scc2_fcg_offset = sccs[j].fcg_scc_offset;
-          for (int dim2 = 0; dim2 <= sccs[j].max_dim; dim2++) {
+          for (int dim2 = 0; dim2 < sccs[j].max_dim; dim2++) {
             /* No fusion. Hence all sccs are cut. Therefore remove in inter scc
              * edges in FCG */
             if (i != j) {
@@ -931,7 +930,7 @@ void update_fcg_between_sccs(Graph *fcg, int scc1, int scc2, PlutoProg *prog) {
         if (stmts[i]->trans->val[stmts[i]->trans->nrows - 1][nvar + npar] !=
             stmts[j]->trans->val[stmts[j]->trans->nrows - 1][nvar + npar]) {
           int stmt_offset1 = ddg->vertices[i].fcg_stmt_offset;
-          int stmt_offset2 = ddg->vertices[i].fcg_stmt_offset;
+          int stmt_offset2 = ddg->vertices[j].fcg_stmt_offset;
           for (int k = 0; k < stmts[i]->dim_orig; k++) {
             for (int l = 0; l < stmts[j]->dim_orig; l++) {
               fcg->adj->val[stmt_offset1 + k][stmt_offset2 + l] = 0;
@@ -1091,6 +1090,12 @@ Graph *build_fusion_conflict_graph(PlutoProg *prog, int *colour, int num_nodes,
   double t_start = rtclock();
 
   Graph *fcg = graph_alloc(num_nodes, context);
+
+  /* Free those from the previous FCG, if any */
+  pluto_matrix_free(par_preventing_adj_mat);
+  par_preventing_adj_mat = NULL;
+  pluto_matrix_free(dep_dist_mat);
+  dep_dist_mat = NULL;
 
   if (options->fuse == kTypedFuse) {
     par_preventing_adj_mat = pluto_matrix_alloc(num_nodes, num_nodes, context);
@@ -2022,19 +2027,8 @@ int get_next_min_vertex_scc_cluster(int scc_id, PlutoProg *prog,
     int min_scc_id = get_min_convex_successor(scc_id, prog);
     IF_DEBUG(printf("Minimum convex successor for scc %d: %d\n", scc_id,
                     min_scc_id););
-    if (min_scc_id == prog->ddg->num_sccs) {
-      /* There is no minimum convex successor */
-      for (int i = 0; i < max_dim; i++) {
-        if (colourable_dims[i]) {
-          free(colourable_dims);
-          IF_DEBUG(
-              printf(
-                  "No convex successors. Returning vertex %d for colouring\n",
-                  i););
-          return scc_offset + i;
-        }
-      }
-    }
+    /* There is at least one convex successor */
+    assert(min_scc_id != -1);
     int succ_dims;
     bool *succ_colourable_dims = get_colourable_dims(
         min_scc_id, prog, colour, discarded_list, num_discarded, &succ_dims);
@@ -2178,7 +2172,6 @@ bool colour_scc_cluster(int scc_id, int *colour, int current_colour,
       free(disc_list);
       return false;
     }
-    assert(v != -1);
     /* v = scc_offset + i; */
     /* Used for debugging purposes */
     int i = v - scc_offset;
@@ -2295,7 +2288,7 @@ int *get_scc_colours_from_vertex_colours(PlutoProg *prog, int *stmt_colour,
     sccs[i].is_scc_coloured = false;
     for (int j = 0; j < sccs[i].size; j++) {
       stmt_id = sccs[i].vertices[j];
-      if (sccs[i].max_dim == stmts[stmt_id]->dim)
+      if (sccs[i].max_dim == stmts[stmt_id]->dim_orig)
         break;
     }
     assert(stmt_id >= 0);
@@ -2357,12 +2350,6 @@ int *rebuild_scc_cluster_fcg(PlutoProg *prog, int *colour, int c) {
     set_scc_properties_from_vertex_properties(prog, has_parallel_hyperplane,
                                               is_stencil);
     free(is_stencil);
-  }
-  if (options->fuse == kTypedFuse) {
-    pluto_matrix_free(par_preventing_adj_mat);
-  }
-  if (options->lpcolour) {
-    pluto_matrix_free(dep_dist_mat);
   }
   prog->fcg = build_fusion_conflict_graph(prog, scc_colour, nvertices, c);
 
@@ -2617,12 +2604,13 @@ int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
       }
       /* Needed in case of partial satisfaction. */
       if (is_distributed == false) {
-        printf("Num Deps satisfied with precise check %d\n",
-               pluto_compute_dep_satisfaction_precise(prog));
+        int num_satisfied = pluto_compute_dep_satisfaction_precise(prog);
+        IF_DEBUG(printf("Num Deps satisfied with precise check %d\n",
+                        num_satisfied););
 
-        pluto_transformations_pretty_print(prog);
+        IF_DEBUG(pluto_transformations_pretty_print(prog););
         pluto_compute_dep_directions(prog);
-        pluto_print_dep_directions(prog);
+        IF_DEBUG(pluto_print_dep_directions(prog););
 
         prog->fcg_colour_time += rtclock() - t_start;
         prog->fcg =
@@ -2768,12 +2756,10 @@ void find_permutable_dimensions_scc_based(int *colour, PlutoProg *prog) {
   IF_DEBUG(pluto_print_colours(colour, prog););
 
   free(colour);
-  if (options->fuse == kTypedFuse) {
-    pluto_matrix_free(par_preventing_adj_mat);
-  }
-  if (options->lpcolour) {
-    pluto_matrix_free(dep_dist_mat);
-  }
+  pluto_matrix_free(par_preventing_adj_mat);
+  par_preventing_adj_mat = NULL;
+  pluto_matrix_free(dep_dist_mat);
+  dep_dist_mat = NULL;
   for (int i = 0; i < prog->ddg->num_sccs; i++) {
     free(prog->ddg->sccs[i].vertices);
   }
@@ -2897,6 +2883,7 @@ int scale_shift_permutations(PlutoProg *prog, int *colour, int c) {
 
   if (prog->total_coloured_stmts[c] != nstmts) {
     IF_DEBUG(printf("Not all statements have been coloured\n"););
+    pluto_constraints_free(boundcst);
     pluto_constraints_free(coeffcst);
     return 0;
   }
@@ -2996,7 +2983,7 @@ bool *dims_to_be_skewed(PlutoProg *prog, int scc_id, bool *tile_preventing_deps,
   Stmt **stmts = prog->stmts;
   PlutoOptions *options = prog->context->options;
 
-  bool *dims_with_neg_components = (bool *)malloc(nvar * sizeof(bool *));
+  bool *dims_with_neg_components = (bool *)malloc(nvar * sizeof(bool));
   bzero(dims_with_neg_components, nvar * sizeof(bool));
 
   /* For each dep find whether it is satisfied by a cut or loop; */
@@ -3170,6 +3157,9 @@ bool introduce_skew(PlutoProg *prog) {
 
   /* Needed to handle the case when there are no loops  */
   if (initial_cuts == prog->num_hyperplanes) {
+    prog->ddg = orig_ddg;
+    graph_free(newDDG);
+    prog->skew_time += rtclock() - tstart;
     return false;
   }
   ddg_update(newDDG, prog);
@@ -3189,7 +3179,7 @@ bool introduce_skew(PlutoProg *prog) {
     if (!cc_permute_constraints[i])
       continue;
 
-    if (cc_permute_constraints[i] && cc_permute_constraints[i]->nrows > nrows) {
+    if (cc_permute_constraints[i]->nrows > nrows) {
       nrows = cc_permute_constraints[i]->nrows;
     }
   }
