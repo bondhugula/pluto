@@ -40,8 +40,8 @@
 
 static int pluto_dep_satisfies_instance(const Dep *dep, const PlutoProg *prog,
                                         unsigned level);
-static int pluto_dep_remove_satisfied_instances(Dep *dep, PlutoProg *prog,
-                                                unsigned level);
+static void pluto_dep_remove_satisfied_instances(Dep *dep, PlutoProg *prog,
+                                                 unsigned level);
 
 static bool is_stmt_in_stmt_list(int stmt_id, const std::vector<Stmt *> &stmts);
 static PlutoConstraints *
@@ -216,9 +216,6 @@ static void compute_permutability_constraints_dep(Dep *dep, PlutoProg *prog) {
     /* Bounding function constraints in global format */
     PlutoConstraints *bcst_g;
 
-    int src_offset = npar + 1 + src_stmt * (nvar + 1);
-    int dest_offset = npar + 1 + dest_stmt * (nvar + 1);
-
     bcst_g =
         pluto_constraints_alloc(bounding_func_cst->nrows, CST_WIDTH, context);
 
@@ -258,7 +255,7 @@ static void compute_permutability_constraints_dep(Dep *dep, PlutoProg *prog) {
         cst->val[j][src_offset + k] = 0;
       }
     }
-    if (src_stmt != dest_offset && !stmts[dest_stmt]->is_orig_loop[k]) {
+    if (src_stmt != dest_stmt && !stmts[dest_stmt]->is_orig_loop[k]) {
       for (unsigned j = 0; j < cst->nrows; j++) {
         cst->val[j][dest_offset + k] = 0;
       }
@@ -366,11 +363,13 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
   /* For debugging (skip deps listed here) */
   if (skipfp) {
     int num;
-    while (!feof(skipfp)) {
-      fscanf(skipfp, "%d", &num);
+    while (fscanf(skipfp, "%d", &num) == 1) {
+      if (num < 1 || num > ndeps)
+        continue;
       skipdeps[num - 1] = 1;
       printf("\tskipping dep %d\n", num);
     }
+    fclose(skipfp);
   }
 
   total_cst_rows = 0;
@@ -474,8 +473,6 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
   pluto_constraints_simplify(globcst);
 
   free(skipdeps);
-  if (skipfp)
-    fclose(skipfp);
 
   IF_DEBUG(fprintf(
       stdout,
@@ -598,7 +595,7 @@ PlutoConstraints *get_feautrier_schedule_constraints_dep(Dep *dep,
         cst->val[j][src_offset + k] = 0;
       }
     }
-    if (src_stmt != dest_offset && !stmts[dest_stmt]->is_orig_loop[k]) {
+    if (src_stmt != dest_stmt && !stmts[dest_stmt]->is_orig_loop[k]) {
       for (unsigned j = 0; j < cst->nrows; j++) {
         cst->val[j][dest_offset + k] = 0;
       }
@@ -646,7 +643,6 @@ get_feautrier_schedule_constraints(PlutoProg *prog,
 
     pluto_constraints_add(fcst, fcst_d);
     assert(fcst->nrows >= fcst_d->nrows);
-    pluto_constraints_free(fcst_d);
 
     if (fcst->nrows >= CONSTRAINTS_SIMPLIFY_THRESHOLD + (1000 * inc) &&
         fcst->nrows - fcst_d->nrows <
@@ -659,6 +655,7 @@ get_feautrier_schedule_constraints(PlutoProg *prog,
         inc++;
       }
     }
+    pluto_constraints_free(fcst_d);
   }
   pluto_constraints_simplify(fcst);
 
@@ -1051,18 +1048,16 @@ bool dep_satisfaction_test(Dep *dep, PlutoProg *prog, unsigned level) {
 }
 
 /*
- * Remove dependence instances from 'dep' that have been satisified at 'level'
+ * Remove dependence instances from 'dep' that have been satisfied at 'level'
  *
  * A dependence instance is satisfied if \phi(t) - \phi(s) >= 1; hence, those
  * <s,t> with \phi(t) - \phi(s) <= 0 are the unsatisfied ones. In fact, there
  * will be a violation if \phi(t) - \phi(s) <= -1
- *
- * Retval: true if at least one dependence instance was satisfied
  */
-static int pluto_dep_remove_satisfied_instances(Dep *dep, PlutoProg *prog,
-                                                unsigned level) {
+static void pluto_dep_remove_satisfied_instances(Dep *dep, PlutoProg *prog,
+                                                 unsigned level) {
   PlutoConstraints *cst;
-  int j, src, dest, src_dim, dest_dim, retval;
+  int j, src, dest, src_dim, dest_dim;
 
   int npar = prog->npar;
 
@@ -1105,11 +1100,7 @@ static int pluto_dep_remove_satisfied_instances(Dep *dep, PlutoProg *prog,
 
   pluto_constraints_intersect_isl(dep->depsat_poly, cst);
 
-  retval = !pluto_constraints_is_empty(cst);
-
   pluto_constraints_free(cst);
-
-  return retval;
 }
 
 /*
@@ -1157,9 +1148,6 @@ int pluto_compute_dep_satisfaction_precise(PlutoProg *prog) {
           num_satisfied++;
         break;
       }
-    }
-    if (level == prog->num_hyperplanes && !IS_RAR(dep->type)) {
-      /* Dep has not been satisfied fully */
     }
     level++;
     for (; level < prog->num_hyperplanes; level++) {
@@ -1576,6 +1564,9 @@ get_dep_distance_bounding_constraints_for_scc(int scc_id, PlutoProg *prog) {
 
     if (!dep->bounding_cst)
       compute_permutability_constraints_dep(dep, prog);
+    // There are no bounding constraints with --nodepbound.
+    if (!dep->bounding_cst)
+      continue;
     if (!dep_dist_bound_cst) {
       dep_dist_bound_cst = pluto_constraints_alloc(
           dep->bounding_cst->nrows, dep->bounding_cst->ncols, context);
@@ -1712,7 +1703,7 @@ get_dep_dist_lower_bound_constraints_for_scc(int scc_id, PlutoProg *prog) {
       dist_lb_csts =
           pluto_constraints_alloc(prog->ndeps * dep_dist_lb_cst->nrows,
                                   dep_dist_lb_cst->ncols, context);
-      dist_lb_csts->nrows = 1;
+      dist_lb_csts->nrows = 0;
       dist_lb_csts->ncols = dep_dist_lb_cst->ncols;
     }
     dist_lb_csts = pluto_constraints_add(dist_lb_csts, dep_dist_lb_cst);
@@ -1746,6 +1737,14 @@ bool is_scc_stencil(int scc_id, PlutoProg *prog) {
 
   PlutoConstraints *dep_dist_lower_bound_cst =
       get_dep_dist_lower_bound_constraints_for_scc(scc_id, prog);
+
+  // No dependences to look at.
+  if (!dep_bound_cst || !dep_dist_lower_bound_cst) {
+    pluto_constraints_free(dep_bound_cst);
+    pluto_constraints_free(dep_dist_lower_bound_cst);
+    pluto_matrix_free(conc_start_faces);
+    return false;
+  }
 
   // Bounding Constraints for coefficients.
   PlutoConstraints *coeff_bound_cst = pluto_constraints_alloc(
