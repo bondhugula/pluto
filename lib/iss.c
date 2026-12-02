@@ -171,7 +171,7 @@ PlutoConstraints *pluto_find_iss(const PlutoConstraints **doms, int ndoms,
     free(sol);
     return h;
   } else {
-    PLUTO_MESSAGE(printf("[iss] No solution to close to mid-point cut)\n"););
+    PLUTO_MESSAGE(printf("[iss] No solution for close-to-mid-point cut\n"););
     return NULL;
   }
 }
@@ -286,12 +286,9 @@ void pluto_update_deps_after_iss(PlutoProg *prog, PlutoConstraints **cuts,
     pluto_dep_free(dep);
   }
 
-  if (num_iss_deps >= 1) {
-    free(prog->deps);
-
-    prog->deps = iss_deps;
-    prog->ndeps = num_iss_deps;
-  }
+  free(prog->deps);
+  prog->deps = iss_deps;
+  prog->ndeps = num_iss_deps;
 }
 
 /*
@@ -413,12 +410,16 @@ void pluto_iss_dep(PlutoProg *prog) {
       } else if (num_cuts <= 2) {
         cuts = (PlutoConstraints **)realloc(
             cuts, 2 * num_cuts * sizeof(PlutoConstraints *));
-        for (i = 0; i < num_cuts; i++) {
-          cuts[num_cuts + i] = pluto_constraints_dup(cuts[i]);
-          pluto_constraints_add(cuts[i], negh);
-          pluto_constraints_add(cuts[num_cuts + i], posh);
+        for (j = 0; j < num_cuts; j++) {
+          cuts[num_cuts + j] = pluto_constraints_dup(cuts[j]);
+          pluto_constraints_add(cuts[j], negh);
+          pluto_constraints_add(cuts[num_cuts + j], posh);
         }
         num_cuts *= 2;
+        pluto_constraints_free(negh);
+        pluto_constraints_free(posh);
+      } else {
+        /* At most two dimensions are cut */
         pluto_constraints_free(negh);
         pluto_constraints_free(posh);
       }
