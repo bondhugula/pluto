@@ -1513,12 +1513,6 @@ PlutoMatrix *pluto_stmt_get_remapping(const Stmt *stmt, int **divs) {
   return remap;
 }
 
-void pluto_prog_params_print(const PlutoProg *prog) {
-  for (int i = 0; i < prog->npar; i++) {
-    printf("%s\n", prog->params[i]);
-  }
-}
-
 /// Constructs the new access function for `acc' resulting from the
 /// transformation attached to 'stmt'.
 PlutoMatrix *pluto_get_new_access_func(const PlutoMatrix *acc, const Stmt *stmt,
