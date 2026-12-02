@@ -76,7 +76,7 @@ void pluto_dep_print(FILE *fp, const Dep *dep) {
 void pluto_deps_print(FILE *fp, PlutoProg *prog) {
   int i;
   if (prog->ndeps == 0)
-    printf("** No dependences **\n\n");
+    fprintf(fp, "** No dependences **\n\n");
   for (i = 0; i < prog->ndeps; i++) {
     pluto_dep_print(fp, prog->deps[i]);
   }
@@ -107,8 +107,7 @@ void pluto_access_print(FILE *fp, const PlutoAccess *acc, const Stmt *stmt) {
         vars[stmt->dim + j] = "p?";
       }
     }
-    pluto_affine_function_print(stdout, acc->mat->val[i], stmt->dim + npar,
-                                vars);
+    pluto_affine_function_print(fp, acc->mat->val[i], stmt->dim + npar, vars);
     fprintf(fp, "]");
     free(vars);
   }
@@ -142,8 +141,8 @@ void pluto_stmt_print(FILE *fp, const Stmt *stmt) {
   }
 
   for (unsigned i = 0; i < stmt->dim; i++) {
-    printf("Original loop: %d -> %s\n", i,
-           stmt->is_orig_loop[i] ? "yes" : "no");
+    fprintf(fp, "Original loop: %u -> %s\n", i,
+            stmt->is_orig_loop[i] ? "yes" : "no");
   }
 
   fprintf(fp, "\n");
@@ -1630,6 +1629,9 @@ Stmt *pluto_stmt_dup(const Stmt *stmt) {
 
   nstmt->dim_orig = stmt->dim_orig;
   nstmt->type = stmt->type;
+  for (unsigned i = 0; i < stmt->trans->nrows; i++) {
+    nstmt->hyp_types[i] = stmt->hyp_types[i];
+  }
 
   for (unsigned i = 0; i < stmt->dim; i++) {
     nstmt->iterators[i] = strdup(stmt->iterators[i]);
@@ -1756,7 +1758,7 @@ void pluto_print_hyperplane_properties(const PlutoProg *prog) {
       break;
     }
     fprintf(stdout, " (band %d)", hProps[j].band_num);
-    fprintf(stdout, hProps[j].unroll ? "ujam" : "no-ujam");
+    fprintf(stdout, " %s", hProps[j].unroll ? "ujam" : "no-ujam");
     fprintf(stdout, "\n");
   }
   fprintf(stdout, "\n");
