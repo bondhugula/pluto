@@ -461,7 +461,6 @@ void fcg_scc_cluster_add_inter_scc_edges(Graph *fcg, int *colour,
           conflictcst->nrows - CST_WIDTH + 1 + inter_scc_cst->nrows;
 
       /* Add conflict constraints at the end of inter_scc_constraints */
-      /* pluto_constraints_cplex_print (stdout,conflictcst); */
       pluto_constraints_add(inter_scc_cst, conflictcst);
 
       /* Set the shifting lb of coefficient for each statement in SCC1 to 0 */
@@ -719,7 +718,6 @@ void add_permute_preventing_edges(Graph *fcg, int *colour, PlutoProg *prog,
       /* Not an equality constraint. Set the lower bound to 1. */
       coeff_bounds->is_eq[nrows + stmt_offset + j] = 0;
       coeff_bounds->val[nrows + stmt_offset + j][CST_WIDTH - 1] = -1;
-      /* coeff_bounds->val[0][stmt_offset+j] = 1; */
       prog->num_lp_calls++;
 
       double tstart = rtclock();
@@ -2073,7 +2071,6 @@ int get_next_min_vertex_scc_cluster(int scc_id, PlutoProg *prog,
     int fcg_vertex = sccs[min_scc_id].fcg_scc_offset + dim;
     for (int i = 0; i < max_dim; i++) {
       if (colourable_dims[i] && !is_adjacent(fcg, scc_offset + i, fcg_vertex)) {
-        /* free(succ_colourable_dims); */
         free(colourable_dims);
         return scc_offset + i;
       }
@@ -2083,7 +2080,6 @@ int get_next_min_vertex_scc_cluster(int scc_id, PlutoProg *prog,
      * the current scc */
     for (int i = 0; i < max_dim; i++) {
       if (colourable_dims[i]) {
-        /* free(succ_colourable_dims); */
         free(colourable_dims);
         IF_DEBUG(
             printf("Any colourable dimension has a fusion preventing edge with "
@@ -2143,7 +2139,6 @@ bool colour_scc_cluster(int scc_id, int *colour, int current_colour,
       /* Colouring might fail because of a parallelism preventing egde.
        * Hence cut between SCCs and try colouring again. */
       cut_from_predecessor(scc_id, prog);
-      /* pluto_print_colours(colour, prog); */
       IF_DEBUG(
           printf("Updating FCG between SCCs %d and %d\n", scc_id, scc_id - 1););
       update_fcg_between_sccs(fcg, scc_id - 1, scc_id, prog);
@@ -2172,7 +2167,6 @@ bool colour_scc_cluster(int scc_id, int *colour, int current_colour,
       free(disc_list);
       return false;
     }
-    /* v = scc_offset + i; */
     /* Used for debugging purposes */
     int i = v - scc_offset;
     if (colour[v] > 0 && colour[v] != current_colour) {

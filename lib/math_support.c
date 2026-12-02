@@ -188,8 +188,6 @@ void pluto_matrix_add_row(PlutoMatrix *mat, int pos) {
 }
 
 void pluto_matrix_interchange_rows(PlutoMatrix *mat, int r1, int r2) {
-  /* int tmp, j; */
-
   for (int j = 0; j < mat->ncols; j++) {
     int64_t tmp = mat->val[r1][j];
     mat->val[r1][j] = mat->val[r2][j];
@@ -285,7 +283,6 @@ void pluto_matrix_print(FILE *fp, const PlutoMatrix *mat) {
     }
     fprintf(fp, "\n");
   }
-  // fprintf(fp, "\n");
 }
 
 int64_t lcm(int64_t a, int64_t b) {

@@ -555,8 +555,6 @@ Ploop **pluto_get_parallel_loops(const PlutoProg *prog, unsigned *nploops) {
   ploops = NULL;
   loops = pluto_get_all_loops(prog, &num);
 
-  // pluto_loops_print(loops, num);
-
   *nploops = 0;
   for (i = 0; i < num; i++) {
     if (pluto_loop_is_parallel(prog, loops[i])) {

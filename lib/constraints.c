@@ -340,9 +340,6 @@ static int row_compar(const void *e1, const void *e2) {
   } else {
     return 1;
   }
-
-  /* memcmp is inefficient compared to what's above when compiled with gcc */
-  /* return memcmp(row1, row2, ncols*sizeof(int64_t)); */
 }
 
 /*
