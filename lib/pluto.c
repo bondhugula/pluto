@@ -848,6 +848,7 @@ bool precut(PlutoProg *prog, Graph *ddg, int depth) {
       printf("You have an .fst in your directory that is invalid for this "
              "source\n");
       printf("No fusion/distribution forced\n");
+      fclose(cutFp);
       return false;
     }
 
@@ -860,8 +861,7 @@ bool precut(PlutoProg *prog, Graph *ddg, int depth) {
       }
       fscanf(cutFp, "%d", &tile);
       for (j = 0; j < grpCount[i]; j++)
-        for (unsigned k = 0; k < stmts[stmtGrp[i][j]]->dim_orig; k++)
-          stmts[stmtGrp[i][j]]->tile = tile;
+        stmts[stmtGrp[i][j]]->tile = tile;
     }
 
     fclose(cutFp);
@@ -888,23 +888,24 @@ bool precut(PlutoProg *prog, Graph *ddg, int depth) {
 
     return true;
   } else {
-    FILE *precut = fopen(".precut", "r");
-    int ignore, rows, tile, tiling_depth;
+    FILE *precutFp = fopen(".precut", "r");
+    int ignore, rows, tiling_depth;
+    int tile = 1;
     unsigned cols;
 
-    if (precut) {
+    if (precutFp) {
       /* Num of statements */
-      fscanf(precut, "%d", &ignore);
+      fscanf(precutFp, "%d", &ignore);
 
       assert(ignore == prog->nstmts);
 
       /* Tiling depth */
-      fscanf(precut, "%d", &tiling_depth);
+      fscanf(precutFp, "%d", &tiling_depth);
 
       for (i = 0; i < prog->nstmts; i++) {
         /* Read scatterings */
-        fscanf(precut, "%d", &rows);
-        fscanf(precut, "%d", &cols);
+        fscanf(precutFp, "%d", &rows);
+        fscanf(precutFp, "%u", &cols);
 
         for (k = 0; k < rows; k++) {
           /* Transformation is in polylib format
@@ -912,7 +913,7 @@ bool precut(PlutoProg *prog, Graph *ddg, int depth) {
           assert(cols == 1 + stmts[i]->dim_orig + npar + 1);
 
           /* For equality - ignore the zero */
-          fscanf(precut, "%d", &ignore);
+          fscanf(precutFp, "%d", &ignore);
           assert(ignore == 0);
 
           pluto_stmt_add_hyperplane(stmts[i], H_UNKNOWN,
@@ -920,19 +921,19 @@ bool precut(PlutoProg *prog, Graph *ddg, int depth) {
 
           for (j = 0; j < nvar; j++) {
             if (stmts[i]->is_orig_loop[j]) {
-              fscanf(precut, "%ld",
+              fscanf(precutFp, "%ld",
                      &stmts[i]->trans->val[stmts[i]->trans->nrows - 1][j]);
             } else {
               stmts[i]->trans->val[stmts[i]->trans->nrows - 1][j] = 0;
             }
           }
           for (j = 0; j < npar; j++) {
-            fscanf(precut, "%d", &ignore);
+            fscanf(precutFp, "%d", &ignore);
             stmts[i]->trans->val[stmts[i]->trans->nrows - 1][nvar + j] = 0;
           }
           /* Constant part */
           fscanf(
-              precut, "%ld",
+              precutFp, "%ld",
               &stmts[i]->trans->val[stmts[i]->trans->nrows - 1][nvar + npar]);
           if (get_loop_type(stmts[i], stmts[i]->trans->nrows - 1) == H_LOOP) {
             stmts[i]->hyp_types[stmts[i]->trans->nrows - 1] = H_LOOP;
@@ -942,27 +943,29 @@ bool precut(PlutoProg *prog, Graph *ddg, int depth) {
         }
 
         /* Number of tiling levels */
-        fscanf(precut, "%d", &ignore);
+        fscanf(precutFp, "%d", &ignore);
 
         /* FIXME: to tile or not is specified depth-wise, why? Just
          * specify once */
         for (j = 0; j < tiling_depth; j++) {
-          fscanf(precut, "%d", &tile);
+          fscanf(precutFp, "%d", &tile);
         }
         stmts[i]->tile = tile;
       }
+      fclose(precutFp);
 
       /* Set hProps correctly and update satisfied dependences */
       for (k = 0; k < rows; k++) {
-        pluto_prog_add_hyperplane(prog, prog->num_hyperplanes, H_UNKNOWN);
+        /* It is a loop if it is one for at least one statement */
+        PlutoHypType type = H_SCALAR;
         for (i = 0; i < nstmts; i++) {
           if (get_loop_type(stmts[i], stmts[0]->trans->nrows - rows + k) ==
               H_LOOP) {
-            prog->hProps[prog->num_hyperplanes - 1].type = H_LOOP;
-          } else {
-            prog->hProps[prog->num_hyperplanes - 1].type = H_SCALAR;
+            type = H_LOOP;
+            break;
           }
         }
+        pluto_prog_add_hyperplane(prog, prog->num_hyperplanes, type);
         dep_satisfaction_update(prog, prog->num_hyperplanes - 1);
         ddg_update(ddg, prog);
       }
