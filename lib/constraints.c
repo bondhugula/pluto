@@ -32,7 +32,7 @@
 #define LB 1
 #define NB 2
 
-PipMatrix *pip_matrix_populate(int64_t **cst, int nrows, int ncols);
+static PipMatrix *pip_matrix_populate(int64_t **cst, int nrows, int ncols);
 
 /*
  * Allocate with a max size of max_rows and max_cols;
@@ -86,7 +86,7 @@ PlutoConstraints *pluto_constraints_alloc(int max_rows, int max_cols,
 
 /* Initialize entire *allocated* constraints to zero; everything is also
  * initialized to inequality >= 0 */
-void pluto_constraints_zero(PlutoConstraints *cst) {
+static void pluto_constraints_zero(PlutoConstraints *cst) {
   bzero(cst->buf, cst->alloc_ncols * cst->alloc_nrows * sizeof(int64_t));
   bzero(cst->is_eq, cst->alloc_nrows * sizeof(int));
 }
@@ -732,9 +732,9 @@ PlutoConstraints *pluto_constraints_read(FILE *fp, PlutoContext *context) {
   return cst;
 }
 
-void pluto_constraints_compact_print_single(FILE *fp,
-                                            const PlutoConstraints *cst,
-                                            int set_num) {
+static void pluto_constraints_compact_print_single(FILE *fp,
+                                                   const PlutoConstraints *cst,
+                                                   int set_num) {
   int i, j, nrows, ncols;
 
   if (cst == NULL) {
@@ -1584,7 +1584,7 @@ void pluto_constraints_set_var(PlutoConstraints *cst, int varnum, int64_t val) {
 }
 
 /* Populate a PIP matrix */
-PipMatrix *pip_matrix_populate(int64_t **cst, int nrows, int ncols) {
+static PipMatrix *pip_matrix_populate(int64_t **cst, int nrows, int ncols) {
   int i, j;
   PipMatrix *matrix;
   Entier *p;
@@ -1668,8 +1668,8 @@ pluto_constraints_to_pure_inequalities_single(const PlutoConstraints *cst) {
 }
 
 /* start: 0-indexed */
-void pluto_constraints_project_out_single(PlutoConstraints *cst, int start,
-                                          int num) {
+static void pluto_constraints_project_out_single(PlutoConstraints *cst,
+                                                 int start, int num) {
   int i, end;
 
   assert(num >= 0);

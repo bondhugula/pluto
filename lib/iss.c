@@ -176,7 +176,7 @@ PlutoConstraints *pluto_find_iss(const PlutoConstraints **doms, int ndoms,
   }
 }
 
-int is_long_bidirectional_dep(const Dep *dep, int dim, int npar) {
+static int is_long_bidirectional_dep(const Dep *dep, int dim, int npar) {
   assert(dep->src == dep->dest);
 
   int ndim = (dep->dpolytope->ncols - 1 - npar) / 2;
@@ -206,9 +206,9 @@ int is_long_bidirectional_dep(const Dep *dep, int dim, int npar) {
 /*
  * Update dependences after ISS
  */
-void pluto_update_deps_after_iss(PlutoProg *prog, PlutoConstraints **cuts,
-                                 int num_cuts, int iss_stmt_id,
-                                 int base_stmt_id) {
+static void pluto_update_deps_after_iss(PlutoProg *prog,
+                                        PlutoConstraints **cuts, int num_cuts,
+                                        int iss_stmt_id, int base_stmt_id) {
   int i, k, s, t, num_iss_deps;
 
   Dep **iss_deps = NULL;

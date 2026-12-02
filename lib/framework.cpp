@@ -481,8 +481,8 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
 
 /* Builds 1-dimensional schedule constraints (sequential schedule) for a
  * dependence */
-PlutoConstraints *get_feautrier_schedule_constraints_dep(Dep *dep,
-                                                         PlutoProg *prog) {
+static PlutoConstraints *
+get_feautrier_schedule_constraints_dep(Dep *dep, PlutoProg *prog) {
   PlutoConstraints *cst, *sched_valid_cst;
   int nstmts, nvar, npar, src_stmt, dest_stmt, j, k, r;
   int src_offset, dest_offset;
@@ -605,7 +605,7 @@ PlutoConstraints *get_feautrier_schedule_constraints_dep(Dep *dep,
 }
 
 /// Get Feautrier's 1-d affine schedule for a set of statements.
-PlutoConstraints *
+static PlutoConstraints *
 get_feautrier_schedule_constraints(PlutoProg *prog,
                                    const std::vector<Stmt *> &stmts) {
   int ndeps = prog->ndeps;

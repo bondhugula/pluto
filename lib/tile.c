@@ -84,7 +84,7 @@ static int read_tile_sizes(int *tile_sizes, int *second_level_tile_size_ratios,
 /*
  * Reschedule a diamond tile
  */
-int pluto_diamond_tile_reschedule(PlutoProg *prog) {
+static int pluto_diamond_tile_reschedule(PlutoProg *prog) {
   int retval = 0;
 
   for (int i = 0; i < prog->nstmts; i++) {
@@ -372,7 +372,7 @@ void pluto_tile_scattering_dims(PlutoProg *prog, Band **bands, int nbands,
 
 /// Transform a band of dimensions to get a wavefront (a wavefront of tiles
 /// typically). Returns true if something was done, false otherwise.
-bool pluto_create_tile_schedule_band(PlutoProg *prog, Band *band) {
+static bool pluto_create_tile_schedule_band(PlutoProg *prog, Band *band) {
   /* No need to create tile schedule */
   if (pluto_loop_is_parallel(prog, band->loop))
     return false;
