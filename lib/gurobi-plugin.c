@@ -10,15 +10,19 @@
  *
  */
 
-#include <stdio.h>
 #ifdef GUROBI
+#include <assert.h>
+#include <gurobi_c.h>
+#include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "constraints.h"
 #include "pluto.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
-#include <assert.h>
-#include <gurobi_c.h>
-#include <math.h>
 
 /* The file provides an interface to solve Pluto's constraints with Gurobi as
  * the (I)LP solver. The file contains routines that creates a (I)LP problem
@@ -28,7 +32,7 @@
  * given as a command line option to polycc.  */
 
 /// Prints the error message corresponding to the error value passed.
-static inline void check_error_gurobi(GRBmodel *lp, unsigned int error) {
+static inline void check_error_gurobi(GRBmodel *lp, int error) {
   if (error) {
     GRBenv *env;
     env = GRBgetenv(lp);
@@ -40,7 +44,7 @@ static inline void check_error_gurobi(GRBmodel *lp, unsigned int error) {
 /// Creates a double array for gurobi objective from the objective matrix.
 /// The input PlutoMatrix should have a single row and the column elements
 /// correspond to the coefficients of the variables in the objective function.
-double *get_gurobi_objective_from_pluto_matrix(PlutoMatrix *obj) {
+static double *get_gurobi_objective_from_pluto_matrix(PlutoMatrix *obj) {
   assert(obj->nrows == 1);
   double *grb_obj = (double *)malloc(sizeof(double) * (obj->ncols));
   for (int j = 0; j < obj->ncols; j++) {
@@ -51,8 +55,9 @@ double *get_gurobi_objective_from_pluto_matrix(PlutoMatrix *obj) {
 
 /// Constructs constraints for gurobi problem from pluto_constraints.
 /// Assumes that there are no rows or cols in the input model lp.
-void set_gurobi_constraints_from_pluto_constraints(
-    GRBmodel *lp, const PlutoConstraints *cst) {
+static void
+set_gurobi_constraints_from_pluto_constraints(GRBmodel *lp,
+                                              const PlutoConstraints *cst) {
   int nrows = cst->nrows;
   int ncols = cst->ncols - 1;
 
@@ -88,8 +93,8 @@ void set_gurobi_constraints_from_pluto_constraints(
 
 /// Retrives ilp solution from the input gurobi problem.
 /// Assumes that the optimal solution exists and has been found.
-int64_t *get_ilp_solution_from_gurobi_problem(GRBmodel *lp,
-                                              PlutoContext *context) {
+static int64_t *get_ilp_solution_from_gurobi_problem(GRBmodel *lp,
+                                                     PlutoContext *context) {
   int num_cols;
 
   int error = GRBgetintattr(lp, GRB_INT_ATTR_NUMVARS, &num_cols);
@@ -109,8 +114,8 @@ int64_t *get_ilp_solution_from_gurobi_problem(GRBmodel *lp,
 
 /// Retrives lp solution from the input gurobi problem.
 /// Assumes that the optimal solution exists and has been found.
-double *get_lp_solution_from_gurobi_problem(GRBmodel *lp,
-                                            PlutoContext *context) {
+static double *get_lp_solution_from_gurobi_problem(GRBmodel *lp,
+                                                   PlutoContext *context) {
   int num_cols;
 
   int error = GRBgetintattr(lp, GRB_INT_ATTR_NUMVARS, &num_cols);
@@ -140,10 +145,8 @@ static inline void find_optimal_solution_gurobi(GRBmodel *lp, double tol) {
 /// 0. The caller can retrive the funtion from the gurobi model object lp. If
 /// the problem is infeasible then the routine returns 1. If the problem is
 /// unbounded, program terminates with the corresponding error message.
-bool pluto_constraints_solve_gurobi(GRBmodel *lp, double tol,
-                                    PlutoContext *context) {
-  GRBenv *env = NULL;
-
+static bool pluto_constraints_solve_gurobi(GRBmodel *lp, double tol,
+                                           PlutoContext *context) {
   find_optimal_solution_gurobi(lp, tol);
 
   int optim_status;
@@ -154,9 +157,6 @@ bool pluto_constraints_solve_gurobi(GRBmodel *lp, double tol,
   }
 
   if (optim_status == GRB_UNBOUNDED) {
-    env = GRBgetenv(lp);
-    GRBfreemodel(lp);
-    GRBfreeenv(env);
     printf("[Pluto]: Unbounded model. This appears to be a problem in Pluto's "
            "ILP/LP construction. Aborting\n");
     exit(1);
@@ -179,7 +179,7 @@ bool pluto_constraints_solve_gurobi(GRBmodel *lp, double tol,
 
 /// Returns the objective array for scaling MIP. The objective is to reduce the
 /// sum of the scaling factors of each connected component.
-double *get_gurobi_scaling_obj(int num_ccs, int num_sols_to_be_scaled) {
+static double *get_gurobi_scaling_obj(int num_ccs, int num_sols_to_be_scaled) {
   int nvars = num_sols_to_be_scaled + num_ccs;
   double *obj = (double *)malloc(nvars * sizeof(double));
   for (int i = 0; i < num_ccs; i++) {
@@ -193,7 +193,7 @@ double *get_gurobi_scaling_obj(int num_ccs, int num_sols_to_be_scaled) {
 
 /// Sets the lower bound of first lb1 variables to 1 and the next lb0 variables
 /// to zero.
-double *get_lower_bounds_for_variables(int lb1, int lb0) {
+static double *get_lower_bounds_for_variables(int lb1, int lb0) {
   double *lb = (double *)malloc((lb0 + lb1) * sizeof(double));
 
   /* Elements with lower bound one. */
@@ -209,7 +209,8 @@ double *get_lower_bounds_for_variables(int lb1, int lb0) {
 }
 
 /// Solves scaling MIP with an integer tolorence of 0.01.
-double *pluto_mip_scale_solutions_gurobi(GRBmodel *lp, PlutoContext *context) {
+static double *pluto_mip_scale_solutions_gurobi(GRBmodel *lp,
+                                                PlutoContext *context) {
   bool is_unsat = pluto_constraints_solve_gurobi(lp, 1e-2, context);
   if (is_unsat) {
     printf("[Pluto]: Error in scaling MIP, Aborting.\n");
@@ -222,9 +223,9 @@ double *pluto_mip_scale_solutions_gurobi(GRBmodel *lp, PlutoContext *context) {
 
 /// Constructs a gurobi model for scaling MIP. Assumes that the CSR matrices are
 /// indexed from 1 instead of 0.
-GRBmodel *get_scaling_lp_gurobi(double *fpsol, int num_sols, double **val,
-                                int **index, int npar, int num_ccs,
-                                GRBenv *env) {
+static GRBmodel *get_scaling_lp_gurobi(double *fpsol, int num_sols,
+                                       double **val, int **index, int npar,
+                                       int num_ccs, GRBenv *env) {
   GRBmodel *lp = NULL;
 
   int num_sols_to_be_scaled = num_sols - npar - 1;
@@ -241,8 +242,12 @@ GRBmodel *get_scaling_lp_gurobi(double *fpsol, int num_sols, double **val,
 
   double *lb = get_lower_bounds_for_variables(num_ccs, num_sols_to_be_scaled);
 
+  /* Gurobi makes a copy of the arrays */
   GRBnewmodel(env, &lp, NULL, num_ccs + num_sols_to_be_scaled, grb_obj, lb,
               NULL, vtype, NULL);
+  free(grb_obj);
+  free(lb);
+  free(vtype);
 
   for (int i = npar + 1; i < num_sols; i++) {
     int col_num = i - npar - 1 + num_ccs;
@@ -273,8 +278,8 @@ GRBmodel *get_scaling_lp_gurobi(double *fpsol, int num_sols, double **val,
 /// basis. The following routine returns the maximum scaling factor among the
 /// scaling factors of each connected component; the largest among the first
 /// num_ccs elements of the array sol.
-int64_t get_max_scale_factor(double *sol, int num_ccs) {
-  int max = 0;
+static int64_t get_max_scale_factor(double *sol, int num_ccs) {
+  int64_t max = 0;
 
   for (int i = 0; i < num_ccs; i++) {
     if (sol[i] > max) {
@@ -321,9 +326,11 @@ int64_t *pluto_prog_constraints_lexmin_gurobi(const PlutoConstraints *cst,
   /* Create gurobi model. Add objective and variable types during creation of
    * the object itself. By default all variables have a lower bound of 0. */
   GRBnewmodel(env, &lp, NULL, num_vars, grb_obj, NULL, NULL, vtype, NULL);
+  free(grb_obj);
+  free(vtype);
 
   /* Set objective direction to minimization. */
-  GRBsetdblattr(lp, GRB_INT_ATTR_MODELSENSE, GRB_MINIMIZE);
+  GRBsetintattr(lp, GRB_INT_ATTR_MODELSENSE, GRB_MINIMIZE);
 
   set_gurobi_constraints_from_pluto_constraints(lp, cst);
 
@@ -332,8 +339,6 @@ int64_t *pluto_prog_constraints_lexmin_gurobi(const PlutoConstraints *cst,
   }
 
   bool is_unsat = pluto_constraints_solve_gurobi(lp, 1e-7, context);
-
-  free(grb_obj);
 
   if (is_unsat) {
     GRBfreemodel(lp);
@@ -359,7 +364,7 @@ int64_t *pluto_prog_constraints_lexmin_gurobi(const PlutoConstraints *cst,
 
     sol = (int64_t *)malloc(sizeof(int64_t) * num_sols);
     for (int i = 0; i < npar + 1; i++) {
-      sol[i] = max_scale_factor;
+      sol[i] = max_scale_factor * (int64_t)round(fpsol[i]);
     }
 
     int col_iter = num_ccs;
@@ -413,6 +418,8 @@ double *pluto_fcg_constraints_lexmin_gurobi(const PlutoConstraints *cst,
   /* Create gurobi model. Add objective and variable types during creation of
    * the object itself. */
   GRBnewmodel(env, &lp, NULL, num_vars, grb_obj, NULL, NULL, vtype, NULL);
+  free(grb_obj);
+  free(vtype);
 
   set_gurobi_constraints_from_pluto_constraints(lp, cst);
 
@@ -422,13 +429,13 @@ double *pluto_fcg_constraints_lexmin_gurobi(const PlutoConstraints *cst,
 
   bool is_unsat = pluto_constraints_solve_gurobi(lp, 1e-7, context);
 
-  free(grb_obj);
+  double *sol = NULL;
+  if (!is_unsat)
+    sol = get_lp_solution_from_gurobi_problem(lp, context);
 
-  if (is_unsat) {
-    return NULL;
-  } else {
-    double *sol = get_lp_solution_from_gurobi_problem(lp, context);
-    return sol;
-  }
+  GRBfreemodel(lp);
+  GRBfreeenv(env);
+
+  return sol;
 }
 #endif
