@@ -739,7 +739,6 @@ int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
   PlutoConstraints *boundcst = get_coeff_bounding_constraints(prog);
   pluto_constraints_add(basecst, boundcst);
   pluto_constraints_free(boundcst);
-  // print_polylib_visual_sets("pluto", basecst);
 
   int num_sols_found = 0;
   /* We don't expect to add a lot to basecst - just ortho constraints
@@ -758,7 +757,6 @@ int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
 
     PlutoConstraints *indcst =
         get_linear_ind_constraints(prog, currcst, hyp_search_mode);
-    // print_polylib_visual_sets("ind", indcst);
     IF_DEBUG2(printf("linear independence constraints\n"));
     IF_DEBUG2(pluto_constraints_pretty_print(stdout, indcst););
 
@@ -777,7 +775,6 @@ int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
       }
       IF_DEBUG(printf("[pluto] (Band %d) Solving for hyperplane #%d\n",
                       band_depth + 1, num_sols_found + 1));
-      // IF_DEBUG2(pluto_constraints_pretty_print(stdout, currcst));
       bestsol = pluto_prog_constraints_lexmin(currcst, prog);
     }
     pluto_constraints_free(indcst);
@@ -1554,7 +1551,6 @@ int pluto_auto_transform(PlutoProg *prog) {
     compute_scc_vertices(prog->ddg);
     IF_DEBUG(printf("[Pluto] Initial DDG\n"););
     IF_DEBUG(pluto_matrix_print(stdout, prog->ddg->adj););
-    /* ddg_compute_scc(prog); */
     if (!options->silent) {
       printf("[Pluto] Building fusion conflict graph\n");
     }

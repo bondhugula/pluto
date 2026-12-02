@@ -117,8 +117,6 @@ typedef struct pluto_access {
   int sym_id;
   char *name;
 
-  /* scoplib_symbol_p symbol; */
-
   PlutoMatrix *mat;
 } PlutoAccess;
 

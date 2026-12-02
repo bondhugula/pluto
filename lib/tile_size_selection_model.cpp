@@ -492,10 +492,8 @@ static std::vector<float> get_dimensional_reuse(Band *band, PlutoProg *prog) {
     if (loops[i]->depth - depth >= band->width)
       continue;
     dimReuse[loops[i]->depth - depth] = get_dimensional_reuse(loops[i]);
-    // TODO: Use the following if we want to only consider distinct accesses.
-    // To be experimented if this gives better results.
-    // dimReuse[loops[i]->depth - depth] = get_num_invariant_accesses_in_stmts(
-    //     loops[i]->stmts, loops[i]->nstmts, loops[i]->depth, prog);
+    // TODO: Experiment with considering only distinct accesses, using
+    // get_num_invariant_accesses_in_stmts(), to see if it gives better results.
     IF_DEBUG(printf("Dimensional reuse of dimension %d: %0.6f\n",
                     loops[i]->depth - depth,
                     dimReuse[loops[i]->depth - depth]););

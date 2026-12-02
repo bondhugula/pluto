@@ -273,7 +273,6 @@ void pluto_tile(PlutoProg *prog) {
   if (!options->silent) {
     fprintf(stdout, "[Pluto] After tiling:\n");
     pluto_transformations_pretty_print(prog);
-    /* pluto_print_hyperplane_properties(prog); */
   }
 
   if (options->diamondtile) {

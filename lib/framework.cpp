@@ -417,8 +417,6 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
     if (skipdeps[i])
       continue;
 
-    /* print_polylib_visual_sets("BB_cst", dep->bounding_cst); */
-
     if (options->rar == 0 && IS_RAR(dep->type))
       continue;
 
@@ -447,7 +445,6 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
     } else {
       pluto_constraints_add(globcst, dep->cst);
     }
-    /* print_polylib_visual_sets("global", dep->cst); */
 
     IF_DEBUG(fprintf(stdout, "\tAfter dep %d; num_constraints: %d\n", i + 1,
                      globcst->nrows));
@@ -851,7 +848,6 @@ PlutoConstraints **get_stmt_lin_ind_constraints(Stmt *stmt,
   IF_DEBUG2(printf("Ortho constraints for S%d; %d disjuncts\n", stmt->id + 1,
                    *orthonum - 1));
   for (int i = 0; i < *orthonum; i++) {
-    // print_polylib_visual_sets("li", orthcst[i]);
     IF_DEBUG2(pluto_constraints_compact_print(stdout, orthcst[i]));
   }
 
@@ -1765,9 +1761,7 @@ bool is_scc_stencil(int scc_id, PlutoProg *prog) {
   int short_dist_bound = MAX_SHORT_DEP_DISTANCE;
   // Upper bound on w for short dependence distance.
   pluto_constraints_add_ub(coeff_bound_cst, npar, short_dist_bound);
-  // Lower bound on w for short dependence distance. Note that in case of
-  // stencils this can be negative.
-  // pluto_constraints_add_lb(coeff_bound_cst, npar, -short_dist_bound);
+  // There is no lower bound on w since it can be negative in case of stencils.
 
   PlutoConstraints *orthocst = pluto_constraints_alloc(
       conc_start_faces->nrows, dep_bound_cst->ncols, context);
