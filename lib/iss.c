@@ -30,9 +30,9 @@
 #include "isl/mat.h"
 
 /*
- * Index Set Splitting for close-to mid-point cutting
+ * Index Set Splitting for close-to-mid-point cutting
  *
- * Refer to PACT'14 paper on tiling periodic domains for
+ * Refer to the PACT'14 paper on tiling periodic domains for
  * the formulation
  */
 PlutoConstraints *pluto_find_iss(const PlutoConstraints **doms, int ndoms,
@@ -124,7 +124,7 @@ PlutoConstraints *pluto_find_iss(const PlutoConstraints **doms, int ndoms,
   }
   cst->val[cst->nrows - 1][1] = 1;
 
-  /* Avoid trivial zero solution of h */
+  /* Avoid the trivial zero solution for h */
   PlutoConstraints *nz = pluto_constraints_alloc(1, iss_cst_width, context);
   nz->nrows = 1;
   for (j = 0; j < ndim; j++) {
@@ -325,7 +325,7 @@ void pluto_iss_dep(PlutoProg *prog) {
   if (prog->nstmts == 0)
     return;
 
-  /* TEMP restriction: all statements should have same dimensionality
+  /* TEMP restriction: all statements should have the same dimensionality
    * and should be fused till the innermost level
    * TODO: change this to ISS for every statement with long self dependences
    * (potentially transitive)

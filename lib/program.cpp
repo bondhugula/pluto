@@ -8,8 +8,8 @@
  *
  * This file is part of libpluto.
  *
- * This file contains functions that do the job interfacing the PLUTO
- * core to the frontend and related matters
+ * This file contains functions that do the job of interfacing the PLUTO
+ * core to the frontend and related matters.
  *
  */
 #include <assert.h>
@@ -149,11 +149,11 @@ void pluto_stmt_print(FILE *fp, const Stmt *stmt) {
 }
 
 /*
- * Checks whether the transformation at 'level' corresponds to a tiled
+ * Checks whether the domain dimension at 'pos' corresponds to a tiled
  * dimension (an affine function of domain dimension divided by a constant),
  * and if yes, returns the function that was tiled (as a function of the
- * domain iterators/param) aka tiling hyperplane, tile_size will point to the
- * tile size / divisor; if no, returns NULL
+ * domain iterators/param), aka the tiling hyperplane; tile_size will point to
+ * the tile size / divisor. If no, returns NULL.
  *
  * t_i = z is a tile dimension if there exist the following two constraints
  * in the domain:
@@ -337,7 +337,7 @@ void pluto_dep_free(Dep *dep) {
   free(dep);
 }
 
-/* Temporary data structure used inside extract_deps.
+/* Temporary data structure used inside extract_deps_from_isl_union_map.
  *
  * deps points to the array of Deps being constructed
  * type is the type of the next Dep
@@ -380,7 +380,7 @@ static isl_stat basic_map_extract_dep(__isl_take isl_basic_map *bmap,
   dep->type = info->type;
   dep->src = atoi(isl_basic_map_get_tuple_name(bmap, isl_dim_in) + 2);
 
-  /* The range space can be wrapped, if we didn't use lastwriter.  For
+  /* The range space can be wrapped if we didn't use lastwriter. For
    * example, [T, N] -> { S_1_w0[t, i] -> [S_0_r2[t', i'] -> a[o2]] : i'
    * = -1 + i and o2 = i and t >= 0 and i >= 3 and i <= -2 + N and t' > t
    * and t' < T } */
@@ -403,7 +403,7 @@ static isl_stat basic_map_extract_dep(__isl_take isl_basic_map *bmap,
   pluto_constraints_set_names_range(dep->dpolytope, stmts[dep->src]->iterators,
                                     0, 0, stmts[dep->src]->dim);
 
-  /* Suffix the destination iterators with a '*/
+  /* Suffix the destination iterators with a ' */
   char **dnames = (char **)malloc(stmts[dep->dest]->dim * sizeof(char *));
   for (unsigned j = 0; j < stmts[dep->dest]->dim; j++) {
     dnames[j] = (char *)malloc(strlen(stmts[dep->dest]->iterators[j]) + 2);
@@ -543,10 +543,10 @@ isl_stat isl_map_extract_access_func(__isl_take isl_map *map, void *user) {
   return r;
 }
 
-/// Extract read and writes accesses encoded in isl_union_map structures and
-/// populate Pluto stmt's accesses. The access relation maps statement domain
-/// instances to elements in a data space. The name on the output tuple provides
-/// array name.
+/// Extract read and write accesses encoded in isl_union_map structures and
+/// populate the Pluto stmt's accesses. The access relation maps statement
+/// domain instances to elements in a data space. The name on the output tuple
+/// provides the array name.
 void extract_accesses_for_pluto_stmt(Stmt *stmt,
                                      __isl_keep isl_union_map *reads,
                                      __isl_keep isl_union_map *writes,
@@ -582,7 +582,6 @@ void extract_accesses_for_pluto_stmt(Stmt *stmt,
            "Inconsistent access matrix");
   }
   for (int j = 0; j < stmt->nwrites; j++) {
-    // Verify correct extraction.
     assert(stmt->writes[j]->mat->ncols == stmt->dim + npar + 1 &&
            "Inconsistent access matrix");
   }
@@ -605,14 +604,14 @@ int extract_deps_from_isl_union_map(__isl_keep isl_union_map *umap, Dep **deps,
 //       WAW deps are those from any earlier write to a write
 //       WAR deps are those from any earlier read to a write
 //       RAR deps are those from any earlier read to a read
-//  If options->lastwriter is true, then
+// If options->lastwriter is true, then
 //       RAW deps are those from the last write to a read
 //       WAW deps are those from the last write to a write
 //       WAR deps are those from any earlier read not masked by an intermediate
 //       write to a write
 //       RAR deps are those from the last read to a read
 //
-//  The RAR deps are only computed if options->rar is set.
+// The RAR deps are only computed if options->rar is set.
 void compute_deps_isl(__isl_keep isl_union_map *reads,
                       __isl_keep isl_union_map *writes,
                       __isl_keep isl_union_map *schedule,
@@ -1079,7 +1078,7 @@ void pluto_stmt_add_dim(Stmt *stmt, unsigned pos, int time_pos,
 }
 
 /* Warning: use it only to knock off a dummy dimension (unrelated to
- * anything else */
+ * anything else) */
 void pluto_stmt_remove_dim(Stmt *stmt, unsigned pos, PlutoProg *prog) {
   int npar = stmt->domain->ncols - (int)stmt->dim - 1;
 
@@ -1176,8 +1175,8 @@ void pluto_prog_add_hyperplane(PlutoProg *prog, int pos,
   prog->hProps[pos].type = hyp_type;
 }
 
-/* Pad statement transformations so that they all equal number
- * of rows */
+/* Pad statement transformations so that they all have an equal
+ * number of rows */
 void pluto_pad_stmt_transformations(PlutoProg *prog) {
   int i, nstmts;
 
@@ -1620,7 +1619,7 @@ int pluto_transformations_full_ranked(PlutoProg *prog) {
 }
 
 /*
- * Return clone of a statement
+ * Return a clone of a statement
  */
 Stmt *pluto_stmt_dup(const Stmt *stmt) {
   Stmt *nstmt = pluto_stmt_alloc(stmt->dim, stmt->domain, stmt->trans);
@@ -1672,7 +1671,7 @@ static void decrement_stmt_id(PlutoProg *prog, int id) {
   }
 }
 
-/* Add statement to program; can't reuse arg stmt pointer any more */
+/* Remove the statement with ID 'stmt_id' from the program and free it */
 void pluto_remove_stmt(PlutoProg *prog, unsigned stmt_id) {
   assert(prog->nstmts > 0 && "no stmts in program");
 
@@ -1795,7 +1794,7 @@ void pluto_stmt_transformation_print(const Stmt *stmt) {
   printf(")\n\n");
 }
 
-///
+/// Creates a new access; the name is duplicated and acc_mat is used as is.
 static PlutoAccess *pluto_create_new_access(int sym_id, const char *name,
                                             PlutoMatrix *acc_mat) {
   PlutoAccess *newacc = (PlutoAccess *)malloc(sizeof(PlutoAccess));
@@ -1805,7 +1804,7 @@ static PlutoAccess *pluto_create_new_access(int sym_id, const char *name,
   return newacc;
 }
 
-/// Checks if two PlutoAceesess are the same.
+/// Checks if two PlutoAccesses are the same.
 bool are_pluto_accesses_same(PlutoAccess *acc1, PlutoAccess *acc2) {
   // Just compare names in PlutoAccess. sym_id may not be initialized in all
   // cases.
@@ -1824,7 +1823,7 @@ static bool is_access_present(std::vector<PlutoAccess *> acc_set,
   return false;
 }
 
-/// Inserts an access newacc to a vector of accesses if it is not already
+/// Inserts an access newacc into a vector of accesses if it is not already
 /// present.
 static void insert_access_if_unique(std::vector<PlutoAccess *> *acc_set,
                                     PlutoAccess *newacc) {
@@ -1902,7 +1901,7 @@ unsigned get_num_unique_accesses_in_stmts(Stmt **stmts, unsigned nstmts,
 }
 
 /// Checks if an access is invariant at a given depth. This is very similar to
-/// the routine is_invariant in src/polyloop.c but it does not compute the new
+/// the routine is_invariant in lib/polyloop.c but it does not compute the new
 /// access function. It assumes that the new access function is already
 /// computed.
 static bool is_access_invariant(PlutoAccess *acc, unsigned depth) {
@@ -1913,8 +1912,8 @@ static bool is_access_invariant(PlutoAccess *acc, unsigned depth) {
   return true;
 }
 
-/// Returns the number of access in the input statements that are invariant
-/// with respect to a loop at a perticular depth.
+/// Returns the number of accesses in the input statements that are invariant
+/// with respect to a loop at a particular depth.
 unsigned get_num_invariant_accesses_in_stmts(Stmt **stmts, unsigned nstmts,
                                              unsigned depth,
                                              const PlutoProg *prog) {

@@ -190,9 +190,9 @@ void pluto_tile_band(PlutoProg *prog, Band *band, int *tile_sizes) {
         num_domain_supernodes[s]++;
 
       } else {
-        /* Scattering function for tile space iterator is set the
-         * same as its associated domain iterator
-         * Dimension is not a loop; tile it trivially
+        /* The scattering function for the tile space iterator is set to be
+         * the same as that of its associated domain iterator.
+         * Dimension is not a loop; tile it trivially.
          */
         pluto_stmt_add_hyperplane(stmt, H_SCALAR, depth);
         for (unsigned j = 0; j < stmt->dim + npar + 1; j++) {
@@ -438,11 +438,11 @@ static bool pluto_create_tile_schedule_band(PlutoProg *prog, Band *band) {
 
   /* Update dependence satisfaction levels (better to do this instead of
    * a complete complex dep satisfaction check since we know that the tile
-   * schedule will satisfy the dependence satisfied by all the dimensions
-   * that is a sum of) */
+   * schedule will satisfy the dependences satisfied by all the dimensions
+   * that it is a sum of) */
   for (int i = 0; i < prog->ndeps; i++) {
     Dep *dep = prog->deps[i];
-    /* satvec s should have been computed */
+    /* satvecs should have been computed */
     if (IS_RAR(dep->type))
       continue;
     if (pluto_stmt_is_member_of(prog->stmts[dep->src]->id, band->loop->stmts,
@@ -455,7 +455,7 @@ static bool pluto_create_tile_schedule_band(PlutoProg *prog, Band *band) {
       }
     }
   }
-  /* Recompute dep directions ? not needed */
+  /* Recompute dep directions? Not needed. */
 
   return true;
 }

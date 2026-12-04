@@ -109,7 +109,7 @@ void pluto_dep_satisfaction_reset(PlutoProg *prog) {
 
 /*
  * Conservative but powerful enough: until a dependence has been completely
- * satisfied (a level at which it is completely satisifed), a non-zero
+ * satisfied (a level at which it is completely satisfied), a non-zero
  * dependence component would set satvec for that level to one
  */
 void pluto_compute_dep_satisfaction(PlutoProg *prog) {
@@ -216,10 +216,10 @@ PlutoMatrix *construct_cplex_objective(const PlutoConstraints *cst,
 }
 
 /*
- * This calls pluto_constraints_lexmin, but before doing that does some
- * preprocessing
- * - removes variables that we know will be assigned 0 - also do some
- *   permutation/substitution of variables
+ * This calls pluto_constraints_lexmin, but before doing that, does some
+ * preprocessing:
+ * - removes variables that we know will be assigned 0
+ * - also does some permutation/substitution of variables
  */
 int64_t *pluto_prog_constraints_lexmin(PlutoConstraints *cst, PlutoProg *prog) {
   Stmt **stmts = prog->stmts;
@@ -479,7 +479,7 @@ unsigned cut_all_sccs(PlutoProg *prog, Graph *ddg) {
 
 /*
  * Cut based on dimensionalities of SCCs; if two SCCs are of different
- * dimensionalities; separate them
+ * dimensionalities, separate them
  * SCC1 -> SCC2 -> SCC3 ... ->SCCn
  * Two neighboring SCCs won't be cut if they are of the same
  * dimensionality
@@ -604,8 +604,8 @@ static void cut_conservative(PlutoProg *prog, Graph *ddg) {
  * Determine constraints to ensure linear independence of hyperplanes
  *
  * lin_ind_mode = EAGER: all statement hyperplanes have to be linearly
- *independent
- * w.r.t existing ones (ignoring stmts that already have enough lin ind solns)
+ * independent w.r.t. existing ones (ignoring stmts that already have enough
+ * linearly independent solutions)
  *              = LAZY: at least one statement that does not have enough
  * linearly independent solutions will get a new linearly independent
  * hyperplane (this is enough to make progress)
@@ -682,10 +682,10 @@ static PlutoConstraints *get_linear_ind_constraints(const PlutoProg *prog,
 }
 
 // Each CC has its own u and w. Lexmin has to minimize u and w for all ccs
-// equally. Therefore we add new set of u and w which is the component wise sum
-// of u and w of the individual connected component. This is given by the
-// constraints \wedge\limits_{i=0}^{npar+1} u_i = \sigma\limits_{j=0}^{num_ccs}
-// u_i^j
+// equally. Therefore, we add a new set of u and w, which is the component-wise
+// sum of the u and w of the individual connected components. This is given by
+// the constraints \wedge\limits_{i=0}^{npar+1} u_i =
+// \sigma\limits_{j=0}^{num_ccs} u_i^j
 static PlutoConstraints *get_per_cc_obj_sum_constraints(PlutoProg *prog) {
   int num_ccs = prog->ddg->num_ccs;
   int npar = prog->npar;
@@ -707,7 +707,7 @@ static PlutoConstraints *get_per_cc_obj_sum_constraints(PlutoProg *prog) {
   return obj_sum_cst;
 }
 
-/* Find all linearly independent permutable band of hyperplanes at a level.
+/* Find a band of linearly independent permutable hyperplanes at a level.
  *
  * See sub-functions for hyp_search_mode and lin_ind_mode
  *
@@ -715,7 +715,7 @@ static PlutoConstraints *get_per_cc_obj_sum_constraints(PlutoProg *prog) {
  * independence constraints will be generated, and since no non-trivial
  * solution constraints are added in such a case, the trivial zero solution will
  * end up being returned.
- * */
+ */
 int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
                                 int max_sols, int band_depth) {
   int nstmts = prog->nstmts;
@@ -761,7 +761,7 @@ int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
     IF_DEBUG2(pluto_constraints_pretty_print(stdout, indcst););
 
     if (indcst->nrows == 0) {
-      /* If you don't have any independence constraints, we would end
+      /* If we don't have any independence constraints, we would end
        * up finding the same solution that was found earlier; so we
        * won't find anything new */
       IF_DEBUG(printf("No linearly independent rows\n"););
@@ -798,7 +798,7 @@ int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
 
   pluto_constraints_free(currcst);
 
-  /* Same number of solutions are found for each stmt */
+  /* The same number of solutions is found for each stmt */
   return num_sols_found;
 }
 
@@ -816,7 +816,8 @@ static int get_loop_type(Stmt *stmt, int level) {
   return H_SCALAR;
 }
 
-/* Cut based on the .fst file; returns 0 if it fails  */
+/* Cut based on the .fst or the .precut file; returns false if there is neither
+ * or if it fails. */
 static bool precut(PlutoProg *prog, Graph *ddg, int depth) {
   int ncomps;
 
@@ -1090,18 +1091,18 @@ static void normalize_domains(PlutoProg *prog) {
   int npar = prog->npar;
   PlutoContext *context = prog->context;
 
-  /* if a dep distance <= N and another <= M, how do you bound it, no
-   * way to express max(N,M) as a single affine function, when space is
-   * built for each dependence, it doesn't know anything about a parameter
-   * that does not appear in its dpolyhedron, and so it will assign the
-   * coeff corresponding to that param in the bounding function constraints
-   * local to the dependence to zero, and what if some other dep needs that
+  /* If one dep distance is <= N and another <= M, how do you bound them?
+   * There is no way to express max(N,M) as a single affine function. When the
+   * space is built for each dependence, it doesn't know anything about a
+   * parameter that does not appear in its dpolyhedron, and so it will assign
+   * the coeff corresponding to that param in the bounding function constraints
+   * local to the dependence to zero. What if some other dep needs that
    * particular coeff to be >= 1 for bounding?
    *
    * Solution: global context should be available
    *
    * How to construct? Just put together all constraints on parameters alone in
-   * the global context, i.e., eliminate iterators out of each domain and
+   * the global context, i.e., eliminate iterators from each domain and
    * aggregate constraints on the parameters, and add them to each
    * dependence polyhedron
    */
@@ -1221,7 +1222,7 @@ static void normalize_domains(PlutoProg *prog) {
 }
 
 /* Remove padding dimensions that were added earlier; transformation matrices
- * will have stmt->dim + npar + 1 after this function */
+ * will have stmt->dim + npar + 1 columns after this function */
 static void denormalize_domains(PlutoProg *prog) {
   int i, j;
 
@@ -1251,13 +1252,14 @@ static void denormalize_domains(PlutoProg *prog) {
   }
 }
 
-/// Find hyperplane that completes the cone with previously found hyperplanes
-/// such that the face allowing concurrent start lies within it.
+/// Find the hyperplane that completes the cone with previously found
+/// hyperplanes such that the face allowing concurrent start lies within it.
 /// conc_start_faces[i]: concurrent start face for statement $i$
 /// evict_pos: position of the hyperplane to be evicted by the one that will
-/// enable concurrent start cone_complement_pos: in case of partial concurrent
-/// start, the hyperplane that will form the cone with the conc start hyperplane
-/// cone_complement_hyps will set to the cone complement hyperplanes found
+/// enable concurrent start
+/// cone_complement_pos: in case of partial concurrent start, the hyperplane
+/// that will form the cone with the conc start hyperplane
+/// cone_complement_hyps: will be set to the cone complement hyperplanes found
 /// for statements in the band.
 static int
 find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
@@ -1330,7 +1332,7 @@ find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
   /*
    * con_start_cst serves the same purpose as Pluto's ILP formulation, but
    * with expanded constraint-width to incorporate lambdas.
-   * No need of non-zero solution constraints here.
+   * No need for non-zero solution constraints here.
    */
   PlutoConstraints *con_start_cst = pluto_constraints_dup(basecst);
   PlutoConstraints *boundcst =
@@ -1400,7 +1402,7 @@ static int is_concurrent_start_face(Band *band, PlutoMatrix *conc_start_faces,
 }
 
 /*
- * Find the hyperplace parallel to the concurrent start face
+ * Find the hyperplane parallel to the concurrent start face
  * that will be evicted; if there is none, return
  * the last hyperplane
  */
@@ -1425,7 +1427,7 @@ static void copy_hyperplane(int64_t *h1, int64_t *h2, int ncols) {
 }
 
 /**
- * Top-level automatic transformation algoritm. Returns 0 on success.
+ * Top-level automatic transformation algorithm. Returns 0 on success.
  *
  * All dependences are reset to unsatisfied before starting.
  *
@@ -1509,8 +1511,8 @@ int pluto_auto_transform(PlutoProg *prog) {
   depth = 0;
 
   if (precut(prog, ddg, depth)) {
-    /* Distributed based on .fst or .precut file (customized user-supplied
-     * fusion structure */
+    /* Distributed based on the .fst or .precut file (customized user-supplied
+     * fusion structure) */
     num_ind_sols_found = pluto_get_max_ind_hyps(prog);
     printf("[pluto] Forced custom fusion structure from .fst/.precut\n");
     IF_DEBUG(
@@ -1523,9 +1525,9 @@ int pluto_auto_transform(PlutoProg *prog) {
   }
 
   if (options->fuse == kTypedFuse) {
-    /* Mark sccs with stencils to be not distributed. This is accomplished by
-     * setting that an scc already has a parallel hyperplane. This enables
-     * maxfusion for all the statements in the scc. */
+    /* Mark SCCs with stencils as not to be distributed. This is accomplished by
+     * marking the SCC as already having a parallel hyperplane. This enables
+     * max fuse for all the statements in the SCC. */
     double tstart = rtclock();
     for (int i = 0; i < ddg->num_sccs; i++) {
       if (is_scc_stencil(i, prog)) {
@@ -1583,9 +1585,9 @@ int pluto_auto_transform(PlutoProg *prog) {
     PlutoConstraints *permutecst = get_permutability_constraints(prog);
     IF_DEBUG(pluto_constraints_cplex_print(stdout, permutecst););
 
-    /* The current_colour parameter has to be 1. This is the indicate that
-     * colouring has to start from first level. Internally this is also used to
-     * introduce must distribute edges in the fusion conflict graph. */
+    /* The current_colour parameter has to be 1. This is to indicate that
+     * colouring has to start from the first level. Internally this is also used
+     * to introduce must distribute edges in the fusion conflict graph. */
     prog->fcg = build_fusion_conflict_graph(prog, colour, nVertices, 1);
 
     fcg = prog->fcg;
@@ -1618,7 +1620,7 @@ int pluto_auto_transform(PlutoProg *prog) {
       conc_start_found = pluto_diamond_tile(prog);
     }
     /* If there are any unsatisfied deps, they have to be
-     * distributed at the inner most level. */
+     * distributed at the innermost level. */
     pluto_dep_satisfaction_reset(prog);
     for (int i = 0; i < prog->num_hyperplanes; i++) {
       dep_satisfaction_update(prog, i);
@@ -1658,9 +1660,8 @@ int pluto_auto_transform(PlutoProg *prog) {
        * for the deepest statement and the number found so far for the
        * deepest statement (since in EAGER mode, if there was a statement
        * that had fewer than num_ind_sols_found linearly independent
-       * hyperplanes,
-       * it means it didn't need that many hyperplanes and all of its
-       * linearly independent solutions had been found */
+       * hyperplanes, it means it didn't need that many hyperplanes and all of
+       * its linearly independent solutions had been found) */
       assert(hyp_search_mode == LAZY ||
              num_sols_left == num_ind_sols_req - num_ind_sols_found);
 
@@ -2056,7 +2057,8 @@ void pluto_update_deps(Stmt *stmt, PlutoConstraints *cst, PlutoProg *prog) {
   }
 }
 
-/// Returns true if these statements completely fused until the innermost level.
+/// Returns true if these statements are completely fused until the innermost
+/// level.
 /// This assumes one-to-one transformations for statements.
 bool pluto_are_stmts_fused(Stmt **stmts, int nstmts, const PlutoProg *prog) {
   /// Find the deepest loop hyperplane for the first statement.
@@ -2084,9 +2086,9 @@ static bool pluto_diamond_tile(PlutoProg *prog) {
 
   bool conc_start_enabled = false;
 
-  /* Get the permutability constraints since a call to
-   * detect_transformation_properties with update dep satisfaction levels
-   * and we won't get the constraints we want */
+  /* Get the permutability constraints now; pluto_compute_dep_satisfaction()
+   * updates dep satisfaction levels, and we won't get the constraints we want
+   * after that. */
 
   /* Don't free basecst */
   PlutoConstraints *basecst = get_permutability_constraints(prog);
@@ -2124,7 +2126,7 @@ static bool pluto_diamond_tile(PlutoProg *prog) {
       continue;
     }
 
-    /* Pure Inner parallelism should be lost via tiling */
+    /* Pure inner parallelism should be lost via tiling */
     for (i = 0; i < ni; i++) {
       if (!pluto_loop_has_satisfied_dep_with_component(prog, iloops[i]))
         break;
@@ -2133,12 +2135,12 @@ static bool pluto_diamond_tile(PlutoProg *prog) {
     if (i < ni)
       continue;
 
-    /* Domains should allows point-wise concurrent start */
+    /* Domains should allow point-wise concurrent start */
     PlutoMatrix *conc_start_faces = get_face_with_concurrent_start(prog, band);
     if (!conc_start_faces)
       continue;
 
-    /* face with concurrent start shouldn't be normal to all hyperplanes
+    /* The face with concurrent start shouldn't be normal to all hyperplanes
      * of all statements in this band */
     unsigned s;
     for (s = 0; s < band->loop->nstmts; s++) {
@@ -2166,8 +2168,7 @@ static bool pluto_diamond_tile(PlutoProg *prog) {
 
     int first_loop_hyp = band->loop->depth;
     /*
-     * Find hyperplane that will be replaced by the newly found
-     * hyperplane
+     * Find the hyperplane that will be replaced by the newly found hyperplane.
      * Concurrent start pertains to the first band alone
      */
     int evict_pos = find_hyperplane_to_be_evicted(band, conc_start_faces);

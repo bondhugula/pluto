@@ -89,9 +89,8 @@ static PlutoConstraints *dfp_get_scc_ortho_constraints(int *colour, int scc_id,
   return indcst;
 }
 
-/// Returns the dependence distance from an lp solution. In case the u is non
-/// zero, then each component of u is scaled up by 100 just to indicate a large
-/// value.
+/// Returns the dependence distance from an lp solution. In case u is non-zero,
+/// then each component of u is scaled up by 100 just to indicate a large value.
 static int64_t get_dep_dist_from_pluto_sol(double *sol, int npar) {
   int64_t sum = 0;
   for (int i = 0; i < npar; i++) {
@@ -125,8 +124,8 @@ static inline bool is_ilp_solution_parallel(int64_t *sol, int npar) {
   return false;
 }
 
-/// Routine to mark parallel SCCs. This is called in dfp approach when to
-/// identify parallel SCC clustering is disabled.
+/// Routine to mark parallel SCCs. This is called in the dfp approach to
+/// identify parallel SCCs when SCC clustering is disabled.
 static void mark_parallel_sccs(int *colour, PlutoProg *prog) {
   PlutoContext *context = prog->context;
   int num_sccs = prog->ddg->num_sccs;
@@ -141,7 +140,7 @@ static void mark_parallel_sccs(int *colour, PlutoProg *prog) {
     PlutoConstraints *indcst = dfp_get_scc_ortho_constraints(colour, i, prog);
 
     /* If there are no deps or if there are no linear independence
-     * constraints then the scc is parallel*/
+     * constraints then the SCC is parallel */
     if (indcst != NULL) {
       pluto_constraints_add(indcst, boundcst);
       if (permutecst != NULL) {
@@ -166,8 +165,8 @@ static void mark_parallel_sccs(int *colour, PlutoProg *prog) {
         }
         sol = pluto_fusion_constraints_feasibility_solve(indcst, obj);
       }
-      /* There must exist a hyperplane for a scc that weakly satisfies
-       * all dependences in that SCC*/
+      /* There must exist a hyperplane for an SCC that weakly satisfies
+       * all dependences in that SCC */
       assert(sol != NULL);
       if (is_lp_solution_parallel(sol, prog->npar)) {
         prog->ddg->sccs[i].is_parallel = 1;
@@ -208,7 +207,7 @@ static void print_parallel_sccs(Graph *ddg) {
 
 /*************** FCG construction routines *************************/
 
-/// Checks for feasibility of constraints. If feasible then returns the solution
+/// Checks for feasibility of constraints. If feasible, returns the solution;
 /// else returns NULL.
 static double *pluto_fusion_constraints_feasibility_solve(PlutoConstraints *cst,
                                                           PlutoMatrix *obj) {
@@ -226,8 +225,8 @@ static double *pluto_fusion_constraints_feasibility_solve(PlutoConstraints *cst,
   return sol;
 }
 
-/// Adds edges in FCG corresponding to the statements represented by the nodes
-/// v1 and v2 in DDG.
+/// Adds edges in the FCG corresponding to the statements represented by the
+/// nodes v1 and v2 in DDG.
 static void fcg_add_pairwise_edges(Graph *fcg, int v1, int v2, PlutoProg *prog,
                                    int *colour, PlutoConstraints *boundcst,
                                    int current_colour,
@@ -294,9 +293,9 @@ static void fcg_add_pairwise_edges(Graph *fcg, int v1, int v2, PlutoProg *prog,
   /* Solve Pluto LP by setting corresponding coeffs to 0 without any objective.
    * This is the check for fusability of two dimensions */
   for (int i = 0; i < stmts[v1]->dim_orig; i++) {
-    /* note that the vertex should not be coloured. Even if the vertex has a
+    /* Note that the vertex should not be coloured. Even if the vertex has a
      * self edge, it must be considered during construction of the FCG. This
-     * is because,even after satisfying the permute preventing dep, it might
+     * is because, even after satisfying the permute preventing dep, it might
      * still prevent fusion. */
     if (colour[fcg_offset1 + i] != 0 &&
         colour[fcg_offset1 + i] != current_colour) {
@@ -304,7 +303,7 @@ static void fcg_add_pairwise_edges(Graph *fcg, int v1, int v2, PlutoProg *prog,
     }
 
     if (fcg->adj->val[fcg_offset1 + i][fcg_offset1 + i] == 1) {
-      /* Do not solve LPs if a dimenion of a
+      /* Do not solve LPs if a dimension of a
        * statement is not permutable */
       for (int j = 0; j < stmts[v2]->dim_orig; j++) {
         fcg->adj->val[fcg_offset1 + i][fcg_offset2 + j] = 1;
@@ -312,7 +311,7 @@ static void fcg_add_pairwise_edges(Graph *fcg, int v1, int v2, PlutoProg *prog,
       continue;
     }
 
-    /* Set the lower bound of i^th dimension of v1 to 1 */
+    /* Set the lower bound of the i^th dimension of v1 to 1 */
     conflictcst->val[row_offset + src_offset + i][CST_WIDTH - 1] = -1;
     conflictcst->is_eq[row_offset + src_offset + i] = 0;
 
@@ -326,12 +325,12 @@ static void fcg_add_pairwise_edges(Graph *fcg, int v1, int v2, PlutoProg *prog,
         continue;
       }
 
-      /* Set the lower bound of j^th dimension of v2 to 1 */
+      /* Set the lower bound of the j^th dimension of v2 to 1 */
       conflictcst->val[row_offset + dest_offset + j][CST_WIDTH - 1] = -1;
       conflictcst->is_eq[row_offset + dest_offset + j] = 0;
 
-      /* Check if fusing ith dimesion of the source with ith dimension
-       * of the target is valid */
+      /* Check if fusing the i^th dimension of the source with the j^th
+       * dimension of the target is valid */
       prog->num_lp_calls++;
       double tstart = rtclock();
       double *sol =
@@ -348,18 +347,18 @@ static void fcg_add_pairwise_edges(Graph *fcg, int v1, int v2, PlutoProg *prog,
         fcg->adj->val[fcg_offset1 + i][fcg_offset2 + j] = 1;
       } else {
         if (check_parallel && !is_lp_solution_parallel(sol, npar)) {
-          /* Add parallelism preventing edge */
+          /* Add a parallelism preventing edge */
           fcg->adj->val[fcg_offset1 + i][fcg_offset2 + j] = 1;
         }
         free(sol);
       }
-      /* Unset the lowerbound for the coefficient of c_j.
+      /* Unset the lower bound for the coefficient of c_j.
        * The same constraint matrix is reused for all coeffs. */
       conflictcst->val[row_offset + dest_offset + j][CST_WIDTH - 1] = 0;
       conflictcst->is_eq[row_offset + dest_offset + j] = 1;
     }
 
-    /* Unset the lowerbound for the coefficient of c_i.
+    /* Unset the lower bound for the coefficient of c_i.
      * The same constraint matrix is reused for all coeffs. */
     conflictcst->val[row_offset + src_offset + i][CST_WIDTH - 1] = 0;
     conflictcst->is_eq[row_offset + src_offset + i] = 1;
@@ -412,7 +411,7 @@ get_inter_scc_dep_constraints(int scc1, int scc2, PlutoProg *prog,
 }
 
 /// Add inter SCC edges in the FCG in the clustered approach where a vertex of
-/// the FCG corresponds to a dimension of a SCC.
+/// the FCG corresponds to a dimension of an SCC.
 static void fcg_scc_cluster_add_inter_scc_edges(Graph *fcg, int *colour,
                                                 PlutoProg *prog,
                                                 PlutoConstraints *conflictcst,
@@ -439,7 +438,7 @@ static void fcg_scc_cluster_add_inter_scc_edges(Graph *fcg, int *colour,
         continue;
       }
 
-      /* Do not allocate every time for each pair of SCCs.*/
+      /* Do not allocate every time for each pair of SCCs. */
       if (!inter_scc_cst)
         inter_scc_cst =
             pluto_constraints_alloc(prog->ndeps * nstmts, CST_WIDTH, context);
@@ -456,9 +455,9 @@ static void fcg_scc_cluster_add_inter_scc_edges(Graph *fcg, int *colour,
 
       /* Conflict constraints are added at the end of
        * inter_scc_cst. Hence, we have inter_scc_constraints,
-       * followed by bounding constraints, followed by dimension wise
-       * constraints, which are set or unset based on the sccs between
-       * which edges have to be added in the fcg */
+       * followed by bounding constraints, followed by dimension-wise
+       * constraints, which are set or unset based on the sccs between which
+       * edges have to be added in the fcg */
       int row_offset =
           conflictcst->nrows - CST_WIDTH + 1 + inter_scc_cst->nrows;
 
@@ -485,7 +484,7 @@ static void fcg_scc_cluster_add_inter_scc_edges(Graph *fcg, int *colour,
           continue;
         }
         /* If there is a self edge on this vertex, then do not
-         * solve LP's. Just add edges to all dimensions of SCC2. */
+         * solve LPs. Just add edges to all dimensions of SCC2. */
         if (fcg->adj->val[scc1_fcg_offset + dim1][scc1_fcg_offset + dim1] ==
             1) {
           for (int dim2 = 0; dim2 < sccs[scc2].max_dim; dim2++) {
@@ -525,8 +524,8 @@ static void fcg_scc_cluster_add_inter_scc_edges(Graph *fcg, int *colour,
             }
           }
 
-          /* Check if fusing ith dimesion of the source with i^th
-           * dimension of the target is valid */
+          /* Check if fusing dimension dim1 of the source with dimension dim2
+           * of the target is valid */
           prog->num_lp_calls++;
           double tstart = rtclock();
           double *sol =
@@ -591,7 +590,7 @@ static void fcg_scc_cluster_add_inter_scc_edges(Graph *fcg, int *colour,
   pluto_constraints_free(inter_scc_cst);
 }
 
-/// Computes intra statement dependence constraints for every unstisfied
+/// Computes intra statement dependence constraints for every unsatisfied
 /// dependence
 static void compute_intra_stmt_deps(PlutoProg *prog) {
   Dep **deps = prog->deps;
@@ -675,7 +674,7 @@ static PlutoConstraints *compute_intra_scc_dep_cst(int scc_id,
 }
 
 /// Adds permute preventing edges for intra statement dependences. These edges
-/// are added as self loops on FCG vertices. These vertices can not be coloured
+/// are added as self loops on FCG vertices. These vertices cannot be coloured
 /// until the self loops are removed by reconstruction of the FCG. Assumes that
 /// there are no loop shifts.
 static void add_permute_preventing_edges(Graph *fcg, int *colour,
@@ -689,7 +688,7 @@ static void add_permute_preventing_edges(Graph *fcg, int *colour,
   Stmt **stmts = prog->stmts;
   int nrows = boundcst->nrows - CST_WIDTH + 1;
 
-  /* Compute the intra statment dependence constraints */
+  /* Compute the intra statement dependence constraints */
   compute_intra_stmt_deps(prog);
 
   int fcg_stmt_offset = 0;
@@ -746,7 +745,7 @@ static void add_permute_preventing_edges(Graph *fcg, int *colour,
 }
 
 /// Adds permute preventing edges for intra SCC dependences. These edges are
-/// added as self loops on FCG vertices. These vertices can not be coloured
+/// added as self loops on FCG vertices. These vertices cannot be coloured
 /// until the self loops are removed by reconstruction of the FCG. Assumes that
 /// there are no loop shifts.
 static void fcg_scc_cluster_add_permute_preventing_edges(
@@ -788,7 +787,7 @@ static void fcg_scc_cluster_add_permute_preventing_edges(
           IF_DEBUG(printf("[Permute_preventing_edges]: Checking permutability "
                           "of dimension %d of Scc %d \n",
                           j, i););
-          /* Set the lower bounds of the jth coefficient for all the statments
+          /* Set the lower bounds of the jth coefficient for all the statements
            * in scc i to 1. */
           for (int k = 0; k < sccs[i].size; k++) {
             int stmt_id = sccs[i].vertices[k];
@@ -826,7 +825,7 @@ static void fcg_scc_cluster_add_permute_preventing_edges(
             free(sol);
           }
           /* reset the coeff bound of this dimension for all statements in the
-           * SCC*/
+           * SCC */
           for (int k = 0; k < sccs[i].size; k++) {
             int stmt_id = sccs[i].vertices[k];
             if (j < stmts[stmt_id]->dim_orig) {
@@ -843,10 +842,10 @@ static void fcg_scc_cluster_add_permute_preventing_edges(
   }
 }
 
-/// Updates FCG between SCCs in the clustered approach. Edges that from any
-/// vertex less than scc2 to an SCC with id greater than or equal to scc2 will
-/// be removed. Parallelism preventing edges are removed as well in case of
-/// typed fuse
+/// Updates FCG between SCCs in the clustered approach. Edges from any vertex of
+/// an SCC with id less than scc2 to an SCC with id greater than or equal to
+/// scc2 will be removed. Parallelism preventing edges are removed as well in
+/// case of typed fuse
 static void update_scc_cluster_fcg_between_sccs(Graph *fcg, int scc1, int scc2,
                                                 PlutoProg *prog) {
   PlutoContext *context = prog->context;
@@ -863,7 +862,7 @@ static void update_scc_cluster_fcg_between_sccs(Graph *fcg, int scc1, int scc2,
         for (int j = 0; j < num_sccs; j++) {
           int scc2_fcg_offset = sccs[j].fcg_scc_offset;
           for (int dim2 = 0; dim2 < sccs[j].max_dim; dim2++) {
-            /* No fusion. Hence all sccs are cut. Therefore remove in inter scc
+            /* No fusion. Hence all sccs are cut. Therefore remove all inter scc
              * edges in FCG */
             if (i != j) {
               fcg->adj->val[scc1_fcg_offset + dim1][scc2_fcg_offset + dim2] = 0;
@@ -897,8 +896,9 @@ static void update_scc_cluster_fcg_between_sccs(Graph *fcg, int scc1, int scc2,
 }
 
 /// Removes all the edges in the FCG from a dimension of a statement that is in
-/// an SCC whose ID is less than or equal to scc1 to the dimension of a
-/// statement present in a SCC greater than or equal to scc2.
+/// an SCC whose ID is less than scc2 to the dimension of a statement present in
+/// an SCC whose ID is greater than or equal to scc2. All inter SCC edges are
+/// removed in case of no fuse.
 static void update_fcg_between_sccs(Graph *fcg, int scc1, int scc2,
                                     PlutoProg *prog) {
   int nstmts = prog->nstmts;
@@ -963,8 +963,8 @@ static void update_fcg_between_sccs(Graph *fcg, int scc1, int scc2,
   prog->fcg_update_time += rtclock() - tstart;
 }
 
-/// Adds edges in the FCG between vertices of the same corresponding to the same
-/// SCC in SCC clustered approach.
+/// Adds edges in the FCG between vertices corresponding to the same SCC in the
+/// SCC clustered approach.
 static void fcg_add_intra_scc_edges(Graph *fcg, PlutoProg *prog) {
   Graph *ddg = prog->ddg;
   int num_sccs = ddg->num_sccs;
@@ -1023,7 +1023,7 @@ static void add_must_distribute_edges(Graph *fcg, PlutoProg *prog) {
     unsigned num_sccs = prog->ddg->num_sccs;
     for (unsigned i = 0; i < num_sccs; i++) {
       for (unsigned j = i + 1; j < num_sccs; j++) {
-        /* Check if the two SCCs are connected in the transitve closure. */
+        /* Check if the two SCCs are connected in the transitive closure. */
         if (ddg_sccs_direct_connected(transitive_ddg, prog, i, j))
           continue;
         /* If the SCCs are already distributed then do not add any 'must
@@ -1116,8 +1116,7 @@ Graph *build_fusion_conflict_graph(PlutoProg *prog, int *colour, int num_nodes,
   PlutoConstraints **conflicts =
       (PlutoConstraints **)malloc(sizeof(PlutoConstraints *));
 
-  /* The last CST_WIDTH-1 number of rows represent the bounds on the coeffcients
-   */
+  /* The last CST_WIDTH-1 rows represent the bounds on the coefficients */
   *conflicts = pluto_constraints_alloc(CST_WIDTH - 1 + boundcst->nrows,
                                        CST_WIDTH, context);
   (*conflicts)->ncols = CST_WIDTH;
@@ -1135,17 +1134,16 @@ Graph *build_fusion_conflict_graph(PlutoProg *prog, int *colour, int num_nodes,
     (*conflicts)->val[nrows + i][i] = 1;
   }
 
-  /* The last CST_WIDTH-(npar+1) number of rows, correspond to equality
-   * constraints.
-   * These are changed during dimension wise computation of edges of the FCG.
-   * The
-   * equality constraints are used to set the transformation coeffs to zero*/
+  /* The last CST_WIDTH-(npar+1) rows correspond to equality constraints.
+   * These are changed during dimension-wise computation of edges of the FCG.
+   * The equality constraints are used to set the transformation coeffs to
+   * zero. */
   for (int i = npar + 1; i < CST_WIDTH - 1; i++) {
     (*conflicts)->is_eq[nrows + i] = 1;
     (*conflicts)->val[nrows + i][i] = 1;
   }
 
-  /* Add premutation preventing intra statement dependence edges in the FCG.
+  /* Add permutation preventing intra statement dependence edges in the FCG.
    * These are self loops on vertices of the FCG. */
   if (options->scc_cluster) {
     fcg_scc_cluster_add_permute_preventing_edges(fcg, colour, prog, *conflicts,
@@ -1155,10 +1153,10 @@ Graph *build_fusion_conflict_graph(PlutoProg *prog, int *colour, int num_nodes,
                                  obj);
   }
 
-  /* Add inter statement fusion and permute preventing edges.  */
+  /* Add inter statement fusion and permute preventing edges. */
   if (options->fuse == kTypedFuse && !options->scc_cluster) {
-    /* The lp solutions are found and the parallel sccs are marked.
-     * However marking is only used in parallel case of typed fuse only */
+    /* The LP solutions are found and the parallel SCCs are marked.
+     * However, marking is used only in the parallel case of typed fuse. */
     mark_parallel_sccs(colour, prog);
     IF_DEBUG(print_parallel_sccs(prog->ddg););
   }
@@ -1168,7 +1166,7 @@ Graph *build_fusion_conflict_graph(PlutoProg *prog, int *colour, int num_nodes,
                                         current_colour, obj);
   } else {
     for (int i = 0; i < nstmts - 1; i++) {
-      /* The lower bound for  constant shift of i^th statement is 0 */
+      /* The lower bound for the constant shift of the i^th statement is 0 */
       (*conflicts)->is_eq[nrows + npar + 1 + i * (nvar + 1) + nvar] = 0;
       for (int j = i + 1; j < nstmts; j++) {
         if (is_adjacent(ddg, i, j)) {
@@ -1191,7 +1189,7 @@ Graph *build_fusion_conflict_graph(PlutoProg *prog, int *colour, int num_nodes,
   if (options->scc_cluster) {
     fcg_add_intra_scc_edges(fcg, prog);
   } else {
-    /* Add egdes between different dimensions of the same statement */
+    /* Add edges between different dimensions of the same statement */
     int stmt_offset = 0;
     for (int i = 0; i < nstmts; i++) {
       for (int j = stmt_offset; j < stmt_offset + stmts[i]->dim_orig; j++) {
@@ -1203,9 +1201,9 @@ Graph *build_fusion_conflict_graph(PlutoProg *prog, int *colour, int num_nodes,
       }
       stmt_offset += stmts[i]->dim_orig;
 
-      /* Remove the intra statement dependence constraints. Else the
-       * permutability constraints
-       * might be incorrect for rebuilding the fusion conflict graph.  */
+      /* Remove the intra statement dependence constraints. Else, the
+       * permutability constraints might be incorrect for rebuilding the fusion
+       * conflict graph. */
       pluto_constraints_free(stmts[i]->intra_stmt_dep_cst);
       stmts[i]->intra_stmt_dep_cst = NULL;
     }
@@ -1260,9 +1258,9 @@ static void pluto_print_colours(int *colour, PlutoProg *prog) {
   }
 }
 
-/// Check if it is valid to give colour c to a vertex v in the fcg. The flag
-/// is_parallel set if parallelism preventing edges is supposed to be considered
-/// while colouring.
+/// Check if it is valid to give colour c to a vertex v in the FCG. The flag
+/// is_parallel is set if parallelism preventing edges are supposed to be
+/// considered while colouring.
 static bool is_valid_colour(int v, int c, Graph *fcg, int *colour,
                             bool is_parallel) {
   int fcg_nVertices = fcg->nVertices;
@@ -1283,9 +1281,9 @@ static bool is_valid_colour(int v, int c, Graph *fcg, int *colour,
   return true;
 }
 
-///  Checks if a vertex was decided to be not a suitable candidate for
-///  colouring. It takes as input a list of vertices and returns true if the
-///  input vertex v is present in that list.
+/// Checks if a vertex was determined to be an unsuitable candidate for
+/// colouring. It takes as input a list of vertices and returns true if the
+/// input vertex v is present in that list.
 static bool is_discarded(int v, int *list, int num) {
   for (int i = 0; i < num; i++) {
     if (list[i] == v)
@@ -1295,8 +1293,8 @@ static bool is_discarded(int v, int *list, int num) {
 }
 
 /// Routine that returns the next vertex to be coloured. Currently returns the
-/// next vertex in the which is given by the ordering of the input loops. If lp
-/// colour flag is turned on, then it returns the vertex which had a non zero
+/// next vertex given by the ordering of the input loops. If lp
+/// colour flag is turned on, then it returns the vertex which had a non-zero
 /// value in the solution of pluto-lp for the SCC to which the given vertex
 /// belongs.
 static int get_next_min_vertex(int fcg_stmt_offset, int stmt_id, int *list,
@@ -1349,7 +1347,7 @@ static int get_max_pred_scc(int scc_id, Graph *ddg, PlutoProg *prog) {
   return i;
 }
 
-/// Returns true if SCC2 is a convex successor of SCC 1.
+/// Returns true if SCC2 is a convex successor of SCC1.
 static bool is_convex_scc(int scc1, int scc2, Graph *ddg, PlutoProg *prog) {
   int succ_id = get_min_succ_scc(scc1, ddg, prog);
   int pred_id = get_max_pred_scc(scc2, ddg, prog);
@@ -1360,7 +1358,7 @@ static bool is_convex_scc(int scc1, int scc2, Graph *ddg, PlutoProg *prog) {
   return false;
 }
 
-/// This cuts disconnects the SCC from other vertices in the DDG by cutting all
+/// This disconnects the SCC from other vertices in the DDG by cutting all
 /// incoming and outgoing edges from the given SCC.
 static void cut_around_scc(int scc_id, PlutoProg *prog) {
   PlutoContext *context = prog->context;
@@ -1379,7 +1377,7 @@ static void cut_around_scc(int scc_id, PlutoProg *prog) {
       } else {
         cut_between_sccs(prog, ddg, j, scc_id);
 
-        /* You also need to cut between a successor node as well */
+        /* You need to cut from a successor node as well */
         for (j = scc_id + 1; j < ddg->num_sccs; j++) {
           if (ddg_sccs_direct_connected(ddg, prog, scc_id, j)) {
             IF_DEBUG(printf("[colour SCC]: Cutting between scc %d and %d\n",
@@ -1417,7 +1415,7 @@ static bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
   Graph *fcg = prog->fcg;
   Scc *sccs = ddg->sccs;
 
-  /* ToDo: Check if this condition can really happen.  */
+  /* TODO: Check if this condition can really happen. */
   if (stmt_pos >= sccs[scc_id].size) {
     return true;
   }
@@ -1429,9 +1427,9 @@ static bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
     IF_DEBUG(printf("[colour SCC]: All Dimensions of statement %d in SCC %d "
                     "have been coloured\n",
                     sccs[scc_id].vertices[stmt_pos], scc_id););
-    /* Cut if the scc's are not already distributed and you can not colour
-     * further. For each SCC which is greater than the current scc, if there is
-     * a dep edge between these scc's then cut between these scc's. The cut has
+    /* Cut if the SCCs are not already distributed and you cannot colour
+     * further. For each SCC that is greater than the current SCC, if there is
+     * a dep edge between these SCCs, then cut between these SCCs. The cut has
      * to respect the existing dependence. */
 
     if (sccs[scc_id].size == 1) {
@@ -1444,7 +1442,7 @@ static bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
               cut_all_sccs(prog, ddg);
             } else {
               cut_between_sccs(prog, ddg, j, scc_id);
-              /* You also need to cut between a successor node as well */
+              /* You need to cut from a successor node as well */
               for (int k = scc_id + 1; k < ddg->num_sccs; k++) {
                 if (ddg_sccs_direct_connected(ddg, prog, scc_id, k)) {
                   IF_DEBUG(
@@ -1494,10 +1492,10 @@ static bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
 
     int v = fcg_offset + j;
 
-    /* If the dimension is already coloured with a different colour.
-     * Else it tries to check if the existing colour is fine. This is done
-     * as opposed to undoing the existing colour and then redoing it in
-     * the next step once FCG is rebuilt */
+    /* Skip the dimension if it is already coloured with a different colour.
+     * Else, check if the existing colour is fine. This is done as opposed to
+     * undoing the existing colour and then redoing it in the next step once
+     * the FCG is rebuilt. */
     if (colour[v] > 0 && colour[v] != c) {
       IF_DEBUG(printf("[Colour SCC]Dimension %d of statement %d already "
                       "coloured with colour %d\n",
@@ -1507,7 +1505,7 @@ static bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
       continue;
     }
 
-    /* Can not colour a vertex with a self edge.
+    /* Cannot colour a vertex with a self edge.
      * This dimension is not permutable */
     if (fcg->adj->val[v][v] != 0) {
       list[num_discarded] = v;
@@ -1648,7 +1646,7 @@ static bool is_colour_par_preventing(int v, int *colour, int current_colour) {
 }
 
 /// Returns the common parallel dims of convex successors that can be coloured
-/// with a dimension of the current scc.  A dimension is colourable if it is
+/// with a dimension of the current scc. A dimension is colourable if it is
 /// parallel and does not have a self edge in the FCG.
 static int *get_common_parallel_dims(int scc_id, int *convex_successors,
                                      int num_convex_successors, int *colour,
@@ -1699,7 +1697,7 @@ static int *get_common_parallel_dims(int scc_id, int *convex_successors,
 
 /// Returns the first dimension which has the maximum number of common dims.
 /// This denotes the dimension that can be coloured with the maximum number of
-/// sccessors. This is the greedy choice in the DFP framework. If there are no
+/// successors. This is the greedy choice in the DFP framework. If there are no
 /// common dims, then it returns -1.
 static int get_colouring_dim(int *common_dims, int max_dim) {
   if (common_dims == NULL) {
@@ -1752,7 +1750,7 @@ static void colour_convex_successors(int k, int *convex_successors,
 }
 
 /// This routine implements the greedy clustering heuristic in typed fuse. The
-/// scc being coloured has atleast one  parallel dimension. It looks at the
+/// scc being coloured has at least one parallel dimension. It looks at the
 /// successors that are convex with the current SCC (scc_id) and finds the
 /// parallel dimensions that are common with dimensions of the current SCC and
 /// can be coloured. The dimension of the SCC scc_id with the maximum common
@@ -1826,7 +1824,7 @@ static bool colour_scc_cluster_greedy(int scc_id, int *colour,
   }
 
   /* Choose the colouring dimension. If there are no common dims with the
-   * colouring SCC, one of the parallel dims */
+   * colouring SCC, choose one of the parallel dims */
   int colouring_dim = get_colouring_dim(common_dims, max_dim);
 
   free(common_dims);
@@ -1874,8 +1872,8 @@ static int get_min_convex_successor(int scc_id, PlutoProg *prog) {
   int min_scc_id = -1;
   int num;
   int *convex_successors = get_convex_successors(scc_id, prog, &num);
-  /* TODO: Replace this by iterating over the list of convex successors and look
-     for an SCC that has atleast one dimension that is not coloured */
+  /* TODO: Replace this by iterating over the list of convex successors and
+   * looking for an SCC that has at least one dimension that is not coloured */
   for (int i = 0; i < num; i++) {
     min_scc_id = convex_successors[i];
     if (ddg_sccs_direct_connected(prog->ddg, prog, scc_id, min_scc_id))
@@ -1887,9 +1885,9 @@ static int get_min_convex_successor(int scc_id, PlutoProg *prog) {
   return min_scc_id;
 }
 
-/// Returns the list of vertices of the FCG corresponding the dimensions of the
-/// current scc that can possibly be  coloured. Discarded list is the vertices
-/// of the current scc that are chosen to be not suitable for colouring.
+/// Returns the list of vertices of the FCG corresponding to the dimensions of
+/// the current SCC that can possibly be coloured. The discarded list has the
+/// vertices of the current SCC that were found to be unsuitable for colouring.
 static bool *get_colourable_dims(int scc_id, PlutoProg *prog, int *colour,
                                  int *discarded_list, int num_discarded,
                                  int *num) {
@@ -1917,7 +1915,7 @@ static bool *get_colourable_dims(int scc_id, PlutoProg *prog, int *colour,
 
 /// For each dimension i of current scc (scc_id), it returns the number of sccs
 /// in scc_list that can be fused with i. The returned array is NULL if none of
-/// the Sccs in the scc_list is fuseable with any dimension of the current scc.
+/// the SCCs in the scc_list is fusable with any dimension of the current scc.
 static int *get_common_dims(int scc_id, int *scc_list, int num_sccs,
                             bool *colourable_dims, int num_dims, int *colour,
                             int current_colour, PlutoProg *prog) {
@@ -1955,7 +1953,7 @@ static int *get_common_dims(int scc_id, int *scc_list, int num_sccs,
   return common_dims;
 }
 
-/// Returns the convex predecessors of min_scc_idd which are convex successors
+/// Returns the convex predecessors of min_scc_id which are convex successors
 /// of scc_id. Min_scc_id is a convex successor of scc_id. Hence scc_id will be
 /// present in the list of returned convex predecessors.
 static int *get_convex_preds_from_convex_successors(int min_scc_id, int scc_id,
@@ -1979,7 +1977,7 @@ static int *get_convex_preds_from_convex_successors(int min_scc_id, int scc_id,
   return pred_list;
 }
 
-/// Returns a dimension of an SCC (vetex in the FCG) that can be colored next.
+/// Returns a dimension of an SCC (vertex in the FCG) that can be coloured next.
 static int get_next_min_vertex_scc_cluster(int scc_id, PlutoProg *prog,
                                            int num_discarded,
                                            int *discarded_list, int *colour,
@@ -2014,7 +2012,7 @@ static int get_next_min_vertex_scc_cluster(int scc_id, PlutoProg *prog,
     int *convex_successors =
         get_convex_successors(scc_id, prog, &num_convex_successors);
     if (num_convex_successors == 0) {
-      /* There is atleast one colourable dimension. Hence the following return
+      /* There is at least one colourable dimension. Hence the following return
        * is guaranteed. */
       for (int i = 0; i < max_dim; i++) {
         if (colourable_dims[i]) {
@@ -2081,7 +2079,7 @@ static int get_next_min_vertex_scc_cluster(int scc_id, PlutoProg *prog,
         return scc_offset + i;
       }
     }
-    /* There is a colourable dimension however, it can not be fused with the
+    /* There is a colourable dimension; however, it cannot be fused with the
      * convex successor. In that case return the first colourable dimension of
      * the current scc */
     for (int i = 0; i < max_dim; i++) {
@@ -2094,7 +2092,7 @@ static int get_next_min_vertex_scc_cluster(int scc_id, PlutoProg *prog,
         return scc_offset + i;
       }
     }
-    /* This part of code should not be reachable. However it is retained for
+    /* This part of code should not be reachable. However, it is retained for
      * testing / debugging purposes */
     printf("Num hyperplanes found till now %d\n", prog->num_hyperplanes);
     printf("Colouring SCC %d\n", scc_id);
@@ -2135,14 +2133,14 @@ static bool colour_scc_cluster(int scc_id, int *colour, int current_colour,
 
   bool hybrid_cut = options->hybridcut && sccs[scc_id].has_parallel_hyperplane;
   /* If the SCC has a parallel hyperplane and the fusion strategy is hybrid,
-   * then look max_fuse instead of greedy typed fuse heuristic */
+   * then use max fuse instead of the greedy typed fuse heuristic */
   if (options->fuse == kTypedFuse && !sccs[scc_id].is_scc_stencil &&
       sccs[scc_id].is_parallel && !hybrid_cut) {
     if (colour_scc_cluster_greedy(scc_id, colour, current_colour, prog)) {
       sccs[scc_id].has_parallel_hyperplane = true;
       return true;
     } else {
-      /* Colouring might fail because of a parallelism preventing egde.
+      /* Colouring might fail because of a parallelism preventing edge.
        * Hence cut between SCCs and try colouring again. */
       cut_from_predecessor(scc_id, prog);
       IF_DEBUG(
@@ -2183,7 +2181,7 @@ static bool colour_scc_cluster(int scc_id, int *colour, int current_colour,
       continue;
     }
 
-    /* Cannot colour a vertex with a self edge. This is will not be
+    /* Cannot colour a vertex with a self edge. This will not be
      * covered in the next case as the vertex v is not coloured in
      * the first place */
     if (fcg->adj->val[v][v] == 1) {
@@ -2194,7 +2192,7 @@ static bool colour_scc_cluster(int scc_id, int *colour, int current_colour,
 
     /* Check if there is an adjacent vertex with the same colour.
      * In case of typed fuse it checks if there is an adjacent vertex
-     * with the same colour and has a parallelism preventing edge  */
+     * with the same colour and has a parallelism preventing edge */
     if (is_valid_colour(v, current_colour, fcg, colour, check_parallel)) {
       if (options->fuse == kTypedFuse && sccs[scc_id].is_parallel &&
           is_colour_par_preventing(v, colour, current_colour)) {
@@ -2215,8 +2213,8 @@ static bool colour_scc_cluster(int scc_id, int *colour, int current_colour,
   return false;
 }
 
-/// Returns colours corresponding vertices of the original FCG from the colours
-/// of vertices of scc clustered FCG.
+/// Returns the colours of the vertices of the original FCG from the colours of
+/// the vertices of the SCC-clustered FCG.
 static int *get_vertex_colour_from_scc_colour(PlutoProg *prog, int *colour,
                                               bool *has_parallel_hyperplane) {
   int nvar = prog->nvar;
@@ -2236,7 +2234,7 @@ static int *get_vertex_colour_from_scc_colour(PlutoProg *prog, int *colour,
   return stmt_colour;
 }
 
-/// Some properites of SCCs are temporarily assigned to vertices in order to
+/// Some properties of SCCs are temporarily assigned to vertices in order to
 /// carry these properties across updates of the DDG, which changes the number
 /// and ids of SCCs in the DDG. Properties that are to be carried across updates
 /// are given as arguments.
@@ -2264,10 +2262,10 @@ static void set_scc_properties_from_vertex_properties(
   }
 }
 
-/// Returns colours corresponding to clustered FCG from the colours of the
-/// statement. The routine picks the colour of the statement whose
-/// dimensionality is same as the dimensionality of the SCC as the colour of the
-/// SCC.
+/// Returns the colours corresponding to the clustered FCG from the colours of
+/// the statements. The routine picks the colour of the statement whose
+/// dimensionality is the same as the dimensionality of the SCC as the colour of
+/// the SCC.
 static int *get_scc_colours_from_vertex_colours(PlutoProg *prog,
                                                 int *stmt_colour,
                                                 int current_colour,
@@ -2309,8 +2307,8 @@ static int *get_scc_colours_from_vertex_colours(PlutoProg *prog,
   return scc_colour;
 }
 
-/// Routine to rebuild FCG in the clustered approach.  As SCC ids may change
-/// when SCC's are recomputed, the colours for each statement is computed and
+/// Routine to rebuild the FCG in the clustered approach. As SCC ids may change
+/// when SCCs are recomputed, the colours for each statement are computed and
 /// then the colours for the updated sccs are obtained using statement colours.
 static int *rebuild_scc_cluster_fcg(PlutoProg *prog, int *colour, int c) {
   PlutoContext *context = prog->context;
@@ -2330,9 +2328,8 @@ static int *rebuild_scc_cluster_fcg(PlutoProg *prog, int *colour, int c) {
       get_vertex_colour_from_scc_colour(prog, colour, has_parallel_hyperplane);
   free_scc_vertices(ddg);
 
-  /* You can update the DDG but do not update the FCG.  Doing otherwise will
-   * remove
-   * edges wich prevents permutation which is unsound */
+  /* You can update the DDG but do not update the FCG. Doing otherwise will
+   * remove edges that prevent permutation, which is unsound. */
   ddg_update(ddg, prog);
   IF_DEBUG(printf("DDG after colouring with colour %d\n", c););
   IF_DEBUG(pluto_matrix_print(stdout, ddg->adj););
@@ -2355,8 +2352,8 @@ static int *rebuild_scc_cluster_fcg(PlutoProg *prog, int *colour, int c) {
   }
   prog->fcg = build_fusion_conflict_graph(prog, scc_colour, nvertices, c);
 
-  /* These two have to be reset in the clustered apporoach as
-   * Scc's will change when FCG is rebuilt and
+  /* These two have to be reset in the clustered approach as
+   * SCCs will change when the FCG is rebuilt and
    * they will be revisited during colouring */
   prog->fcg->num_coloured_vertices = 0;
   prog->total_coloured_stmts[c - 1] = 0;
@@ -2378,9 +2375,9 @@ static int *rebuild_scc_cluster_fcg(PlutoProg *prog, int *colour, int c) {
   return scc_colour;
 }
 
-/// Routine adds a scalar hyperplane between two SCCs. Note that SCCs might not
-/// be connected. Ideally this routine can be moved to pluto.c (or framework.c)
-/// and approprite changes can be made in DDG cut routines.
+/// Adds a scalar hyperplane between two SCCs. Note that the SCCs might not be
+/// connected. Ideally, this routine can be moved to pluto.c (or framework.c)
+/// and appropriate changes can be made in DDG cut routines.
 static void pluto_add_scalar_hyperplanes_between_sccs(PlutoProg *prog, int scc1,
                                                       int scc2) {
   Stmt **stmts = prog->stmts;
@@ -2403,7 +2400,7 @@ static void pluto_add_scalar_hyperplanes_between_sccs(PlutoProg *prog, int scc1,
   }
 }
 
-/// Colours all scc's with a colour c. Returns the current colouring of the FCG.
+/// Colours all SCCs with a colour c. Returns the current colouring of the FCG.
 static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
   Graph *ddg = prog->ddg;
   Graph *fcg = prog->fcg;
@@ -2416,11 +2413,10 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
   for (int i = 0; i < nsccs; i++) {
     double t_start = rtclock();
 
-    /* In clustering approach, when FCG is rebuilt, DDG is upadated.
-     * However, if some Sccs were previously coloured before the rebuilding
-     * the FCG, we dont have to re-colour those SCCs again. If fcg has to
-     * be rebuilt, then SCC ids would not have changed from previous
-     * colouring. */
+    /* In the clustering approach, when the FCG is rebuilt, the DDG is updated.
+     * However, if some SCCs were coloured before rebuilding the FCG, we don't
+     * have to re-colour those SCCs again. If the FCG has to be rebuilt, then
+     * SCC ids would not have changed from the previous colouring. */
     if (options->scc_cluster &&
         (prog->ddg->sccs[i].is_scc_coloured || ddg->sccs[i].max_dim < c)) {
       fcg->num_coloured_vertices += ddg->sccs[i].max_dim;
@@ -2448,7 +2444,7 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
           options->hybridcut && ddg->sccs[i].has_parallel_hyperplane;
       if (options->fuse == kTypedFuse) {
         /* Case when the previous scc that was coloured was parallel
-         * and the current one is seqential. */
+         * and the current one is sequential. */
         if (!ddg->sccs[i].is_parallel && is_parallel_scc_coloured &&
             prev_scc != -1) {
           if (are_sccs_fused(prog, prev_scc, i)) {
@@ -2486,19 +2482,19 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
     } else {
       is_successful = colour_scc(i, colour, c, 0, -1, prog);
     }
-    /* If colouring fails in the fist SCC */
+    /* If colouring fails in the first SCC */
     if (!is_successful) {
       IF_DEBUG(printf("Unable to colour SCC %d\n", i););
 
       fcg = prog->fcg;
-      /* In case of first scc, no inter scc deps can be satisfied. A permute
-       * preventing dependence has prevented colouring.  Update the DDG whenever
-       * an inter SCC is satisfied dependence is satisfied. Note that
-       * dependences that are satisfied by previous dimensions are updated in
-       * the DDG.  However, updating the FCG is delayed in order to account for
-       * permute preventing dependences.  Whenever the colouring fails, one has
-       * to update FCG with respect to the dependences that have already been
-       * satisfied along with the dependences those satisfied by the cut. */
+      /* In the case of the first SCC, no inter SCC deps can be satisfied. A
+       * permute preventing dependence has prevented colouring. Update the DDG
+       * whenever an inter SCC dependence is satisfied. Note that dependences
+       * that are satisfied by previous dimensions are updated in the DDG.
+       * However, updating the FCG is delayed in order to account for permute
+       * preventing dependences. Whenever the colouring fails, one has to update
+       * the FCG with respect to the dependences that have already been
+       * satisfied along with those satisfied by the cut. */
       if (fcg->to_be_rebuilt == true || i == 0) {
         IF_DEBUG(printf("FCG Before Reconstruction\n"););
         IF_DEBUG(pluto_matrix_print(stdout, fcg->adj););
@@ -2510,8 +2506,8 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
         /* Current colour that is being used to colour the fcg is c. */
         if (options->scc_cluster) {
           colour = rebuild_scc_cluster_fcg(prog, colour, c);
-          /* Re-buliding the cluster_fcg will update ddg, hence number of sccs
-           * can increase. */
+          /* Rebuilding the cluster_fcg will update the DDG; hence, the number
+           * of SCCs can increase. */
           nsccs = prog->ddg->num_sccs;
           fcg = prog->fcg;
 
@@ -2541,7 +2537,7 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
           }
           if (!is_distributed) {
             /* Colouring was prevented by a fusion preventing dependence.
-             * Therefore cut DDG then update FCG and then colour. */
+             * Therefore, cut the DDG, then update the FCG, and then colour. */
             IF_DEBUG(printf("FCG Before Updating\n"););
             IF_DEBUG(pluto_matrix_print(stdout, fcg->adj););
 
@@ -2575,7 +2571,7 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
             }
           }
         } else {
-          /* If the colouring of first SCC had failed previously. */
+          /* If the colouring of the first SCC had failed previously. */
           is_distributed = colour_scc(i, colour, c, 0, -1, prog);
         }
       } else {
@@ -2649,9 +2645,9 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
   return colour;
 }
 
-/// Resets is_scc_coloured for each scc. This is called after permutation found
-/// at the current level is scaled and shifted, thus enabling colouring at the
-/// next level.
+/// Resets is_scc_coloured for each scc. This is called after the permutation
+/// found at the current level is scaled and shifted, thus enabling colouring at
+/// the next level.
 static void reset_scc_colouring(Graph *ddg) {
   int nsccs = ddg->num_sccs;
 
@@ -2719,7 +2715,7 @@ void find_permutable_dimensions_scc_based(int *colour, PlutoProg *prog) {
 
     prog->fcg->to_be_rebuilt = 1;
 
-    /* Recompute the SCC's in the updated DDG */
+    /* Recompute the SCCs in the updated DDG */
     Graph *ddg = prog->ddg;
 
     if (options->lpcolour) {
@@ -2736,8 +2732,8 @@ void find_permutable_dimensions_scc_based(int *colour, PlutoProg *prog) {
     if (!options->scc_cluster) {
       free_scc_vertices(ddg);
 
-      /* You can update the DDG but do not update the FCG.  Doing otherwise
-       * will remove edges wich prevents permutation which is unsound */
+      /* You can update the DDG but do not update the FCG. Doing otherwise
+       * will remove edges that prevent permutation, which is unsound. */
       ddg_update(ddg, prog);
       IF_DEBUG(printf("DDG after colouring with colour %d\n", i););
       IF_DEBUG(pluto_matrix_print(stdout, ddg->adj););
@@ -2745,7 +2741,7 @@ void find_permutable_dimensions_scc_based(int *colour, PlutoProg *prog) {
       ddg_compute_scc(prog);
       compute_scc_vertices(ddg);
     } else {
-      /* Reset SCC colouring to enable colouring at the next level*/
+      /* Reset SCC colouring to enable colouring at the next level */
       reset_scc_colouring(ddg);
     }
     IF_DEBUG2(pluto_transformations_pretty_print(prog););
@@ -2771,10 +2767,10 @@ void find_permutable_dimensions_scc_based(int *colour, PlutoProg *prog) {
 /*************************** Scaling Routines ******************/
 
 /// Set the lower bounds for statements that are coloured with colour c. These
-/// are used to find the scaling and shifting factors. When vertices of FCG are
-/// clustered lower bound of dimensions of all statements in the SCC is set to 1
-/// if and only if the corresponding vertex of the FCG is coloured with colour
-/// c.
+/// are used to find the scaling and shifting factors. When the vertices of the
+/// FCG are clustered, the lower bound of the dimensions of all statements in
+/// the SCC is set to 1 if and only if the corresponding vertex of the FCG is
+/// coloured with colour c.
 static void add_coeff_constraints_from_scc_clustered_fcg_colouring(
     PlutoConstraints *coeffcst, int *colour, int c, PlutoProg *prog) {
   int nvar = prog->nvar;
@@ -2786,9 +2782,9 @@ static void add_coeff_constraints_from_scc_clustered_fcg_colouring(
   int scc_offset = 0;
 
   for (int j = 0; j < num_sccs; j++) {
-    /* If the Scc's dimesionality is greater less c, then all vertices
-     * of this scc are coloured. Hence set the lower bound of the
-     * transformation coefficients of this SCC to zero.*/
+    /* If the SCC's dimensionality is less than c, then all vertices
+     * of this SCC are coloured. Hence, set the lower bound of the
+     * transformation coefficients of this SCC to zero. */
     if (sccs[j].max_dim < c) {
       for (int i = 0; i < sccs[j].size; i++) {
         int stmt_id = sccs[j].vertices[i];
@@ -2836,10 +2832,10 @@ static void add_coeff_constraints_from_fcg_colouring(PlutoConstraints *coeffcst,
   int stmt_offset = 0;
 
   for (int j = 0; j < nstmts; j++) {
-    /* If a statements's dimesionality is less than c, then all
+    /* If a statement's dimensionality is less than c, then all
      * dimensions of this statement are coloured. Hence set the
-     *  lower bound of the transformation coefficients of this
-     *  statement to zero.*/
+     * lower bound of the transformation coefficients of this
+     * statement to zero. */
     if (stmts[j]->dim_orig < c) {
       for (int k = 0; k < stmts[j]->dim_orig; k++) {
         pluto_constraints_add_lb(coeffcst, npar + 1 + j * (nvar + 1) + k, 0);
@@ -2859,9 +2855,9 @@ static void add_coeff_constraints_from_fcg_colouring(PlutoConstraints *coeffcst,
   }
 }
 
-/// Once the permutation is found, it finds the scling and shifting factors for
-/// the permtation Scales the dimensions in the with colour c+1. Returns 1 if
-/// scaling was successful. Else returns 0.
+/// Once the permutation is found, it finds the scaling and shifting factors for
+/// the permutation. Scales the dimensions with colour c+1. Returns 1 if scaling
+/// was successful. Else returns 0.
 static int scale_shift_permutations(PlutoProg *prog, int *colour, int c) {
   int nvar = prog->nvar;
   int npar = prog->npar;
@@ -2947,8 +2943,12 @@ static int scale_shift_permutations(PlutoProg *prog, int *colour, int c) {
   }
 }
 
-/// Routines that introduce loop skewing after loop permutations, loop skewing
-/// and loop shifting transfomations have been found.
+/**** Routines that introduce loop skewing after loop permutations, loop scaling
+ * and loop shifting transformations have been found. ****/
+
+/// Marks the outermost loop dimension, from 'level' on, along which the
+/// dependence may have a negative component in dims_with_neg_components.
+/// Returns true if there is such a dimension.
 static bool get_negative_components(Dep *dep, bool *dims_with_neg_components,
                                     PlutoProg *prog, int level) {
   HyperplaneProperties *hProps = prog->hProps;
@@ -2975,8 +2975,8 @@ static bool get_negative_components(Dep *dep, bool *dims_with_neg_components,
   return has_negative_comp;
 }
 
-/// Returns a boolean array in which the vales that are set represent the
-/// dimensions of the current SCC that have to be skewed in order the make the
+/// Returns a boolean array in which the values that are set represent the
+/// dimensions of the current SCC that have to be skewed in order to make the
 /// loop nest tileable.
 static bool *dims_to_be_skewed(PlutoProg *prog, int scc_id,
                                bool *tile_preventing_deps, int level) {
@@ -2988,7 +2988,7 @@ static bool *dims_to_be_skewed(PlutoProg *prog, int scc_id,
   bool *dims_with_neg_components = (bool *)malloc(nvar * sizeof(bool));
   bzero(dims_with_neg_components, nvar * sizeof(bool));
 
-  /* For each dep find whether it is satisfied by a cut or loop; */
+  /* For each dep, find whether it is satisfied by a cut or a loop. */
   for (int i = 0; i < ndeps; i++) {
     Dep *dep = prog->deps[i];
     if (!options->rar && IS_RAR(dep->type))
@@ -3006,7 +3006,7 @@ static bool *dims_to_be_skewed(PlutoProg *prog, int scc_id,
   return dims_with_neg_components;
 }
 
-/// Returns the dimensions that satisfy the preventing dependences.
+/// Returns the dimensions that satisfy the tiling preventing dependences.
 static bool *get_dep_satisfaction_dims(PlutoProg *prog,
                                        bool *tile_preventing_deps) {
   bool *sat_dim = (bool *)malloc(prog->nvar * sizeof(bool));
@@ -3082,9 +3082,9 @@ static PlutoConstraints *get_skewing_constraints(bool *src_dims,
   return skewCst;
 }
 
-/// The level at which tiling preventing dependences were satisfied are given by
-/// src_dims. The routine returns the dimension corresponding to the outermost
-/// level in src_dims.
+/// The levels at which tiling preventing dependences were satisfied are given
+/// by src_dims. The routine returns the dimension corresponding to the
+/// outermost level in src_dims.
 static int get_outermost_sat_level(int scc_id, bool *src_dims,
                                    PlutoProg *prog) {
   int max_dim = prog->ddg->sccs[scc_id].max_dim;
@@ -3115,8 +3115,8 @@ static void swap_trans_for_cc(int par_level, int level, int cc_id,
   return;
 }
 
-/// Introduce loop skewing transformations if necessary. Returns true if skew
-/// was introuduced at some level for some SCC
+/// Introduce loop skewing transformations if necessary. Returns true if a skew
+/// was introduced at some level for some SCC.
 bool introduce_skew(PlutoProg *prog) {
   int nvar = prog->nvar;
   int npar = prog->npar;
@@ -3125,7 +3125,7 @@ bool introduce_skew(PlutoProg *prog) {
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
-  /* If there are zero or one hyperpane then you dont need to skew */
+  /* If there is at most one hyperplane, then there is no need to skew */
   if (prog->num_hyperplanes <= 1) {
     return false;
   }
@@ -3160,7 +3160,7 @@ bool introduce_skew(PlutoProg *prog) {
     dep_satisfaction_update(prog, level);
   }
 
-  /* Needed to handle the case when there are no loops  */
+  /* Needed to handle the case when there are no loops */
   if (initial_cuts == prog->num_hyperplanes) {
     prog->ddg = orig_ddg;
     graph_free(newDDG);
@@ -3204,8 +3204,7 @@ bool introduce_skew(PlutoProg *prog) {
   bool is_skew_introduced = false;
   for (int i = 0; i < num_sccs; i++) {
     IF_DEBUG(printf("Looking for skews in SCC %d \n", i););
-    /* If there are no dependences in for this cc then, no skewing is required.
-     */
+    /* If there are no dependences for this cc, then no skewing is required. */
     int cc_id = newDDG->vertices[sccs[i].vertices[0]].cc_id;
     if (cc_permute_constraints[cc_id] == NULL) {
       continue;

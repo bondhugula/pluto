@@ -1,5 +1,5 @@
 /*
- * Pluto: An automatic parallelier and locality optimizer
+ * Pluto: An automatic parallelizer and locality optimizer
  *
  * Copyright (C) 2007-2012 Uday Bondhugula
  *
@@ -19,7 +19,7 @@ typedef struct plutoContext PlutoContext;
 
 /* Vertex of a graph */
 struct vertex {
-  /* In PLUTO code, id here is same as Stmt ID */
+  /* In PLUTO code, the id here is the same as the Stmt ID */
   int id;
   int vn;
   int fn;
@@ -38,42 +38,42 @@ struct scc {
   /* Number of vertices in it */
   int size;
 
-  /* Maximum dimensionality statement in this SCC */
+  /* Maximum dimensionality of the statements in this SCC */
   unsigned max_dim;
 
   /* Id of this SCC */
   int id;
 
-  /* Stmt Id's of the vertices in the SCC */
+  /* Stmt IDs of the vertices in the SCC */
   int *vertices;
 
   /* Set to 1 if the scc is parallel. */
   int is_parallel;
 
   /* Rational hyperplane that weakly satisfies all the dependences in the SCC.
-   * This can be scaled to integeral hyperplane */
+   * This can be scaled to an integral hyperplane */
   double *sol;
 
   /* Points to the first vertex in the FCG corresponding to this scc,
-   * when used with SCC based clustering heuristic */
+   * when used with the SCC-based clustering heuristic */
   int fcg_scc_offset;
 
-  /* True if the SCC is coloured with current colour else false. */
+  /* True if the SCC is coloured with the current colour, else false. */
   bool is_scc_coloured;
 
-  /* True if there is a parallel hyperplane has already been found for
+  /* True if a parallel hyperplane has already been found for
    * this SCC, false otherwise. */
   bool has_parallel_hyperplane;
 
-  /* True if the SCC has stencil dependence pattern, false otherwise. */
+  /* True if the SCC has a stencil dependence pattern, false otherwise. */
   bool is_scc_stencil;
 };
 typedef struct scc Scc;
 
 struct graph {
-  /* List of vertices. For Pluto, this list vertices directly corresponds to
-   * the list of statements in the order they appear in Stmt *stmts with a
-   * vertex ID being same as the statement ID */
+  /* List of vertices. For Pluto, this list of vertices directly corresponds to
+   * the list of statements in the order they appear in Stmt *stmts with the ID
+   * of a vertex being the same as the statement ID. */
   Vertex *vertices;
   int nVertices;
 
@@ -89,8 +89,7 @@ struct graph {
   int num_ccs;
 
   /* Indicates whether the graph has to be rebuilt. Used by pluto-dfp in order
-   * to
-   * rebuild only when necessary */
+   * to rebuild only when necessary */
   bool to_be_rebuilt;
 
   PlutoContext *context;

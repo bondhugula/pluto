@@ -23,7 +23,7 @@
 /*
  * Allocated; not initialized.
  *
- * nrows and ncols initialized to allocated number of rows and cols
+ * nrows and ncols initialized to the allocated number of rows and cols
  */
 PlutoMatrix *pluto_matrix_alloc(int alloc_nrows, int alloc_ncols,
                                 PlutoContext *context) {
@@ -502,7 +502,7 @@ char *pluto_affine_function_sprint(int64_t *func, int ndims,
 }
 
 /*
- * Is row r1 of mat1 parallel to row r2 of mat2
+ * Is row r1 of mat1 parallel to row r2 of mat2?
  */
 int pluto_vector_is_parallel(PlutoMatrix *mat1, int r1, PlutoMatrix *mat2,
                              int r2) {
@@ -551,7 +551,7 @@ int pluto_vector_is_normal(PlutoMatrix *mat1, int r1, PlutoMatrix *mat2,
   return (dot == 0);
 }
 
-/* Convert from mpz to signed long long */
+/* Convert from signed long long to mpz */
 void mpz_set_sll(mpz_t n, long long sll) {
   /* n = (int)sll >> 32 */
   mpz_set_si(n, (int)(sll >> 32));
