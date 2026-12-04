@@ -144,7 +144,7 @@ long long isl_val_get_num_ll(__isl_keep isl_val *v) {
   isl_val_get_num_gmp(v, z);
 
   if (!mpz_fits_ll(z)) {
-    printf("[pluto_math_support] numerator too large; returning "
+    printf("[pluto] numerator too large; returning "
            "largest/smallest signed 64-bit number\n");
     sign = mpz_sgn(z);
     mpz_clear(z);

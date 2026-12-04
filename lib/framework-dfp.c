@@ -1426,7 +1426,7 @@ static bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
     if (prog->coloured_dims > sccs[scc_id].max_dim) {
       return true;
     }
-    IF_DEBUG(printf("[colour SCC]: All Dimensions of statment %d in SCC %d "
+    IF_DEBUG(printf("[colour SCC]: All Dimensions of statement %d in SCC %d "
                     "have been coloured\n",
                     sccs[scc_id].vertices[stmt_pos], scc_id););
     /* Cut if the scc's are not already distributed and you can not colour
@@ -2564,7 +2564,7 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
             }
             IF_DEBUG(printf("DDG after Cut\n"););
             IF_DEBUG(pluto_matrix_print(stdout, ddg->adj););
-            IF_DEBUG(printf("[Pluto] Colour_fcg_dim_based: Updating FCG\n"););
+            IF_DEBUG(printf("[Pluto] colour_fcg_scc_based: Updating FCG\n"););
 
             IF_DEBUG(printf("FCG after Updating \n"););
             IF_DEBUG(pluto_matrix_print(stdout, fcg->adj););
@@ -2581,7 +2581,7 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
       } else {
         IF_DEBUG(printf("FCG Before Updating\n"););
         IF_DEBUG(pluto_matrix_print(stdout, fcg->adj););
-        IF_DEBUG(printf("[Pluto] Colour_fcg_dim_based: Updating FCG\n"););
+        IF_DEBUG(printf("[Pluto] colour_fcg_scc_based: Updating FCG\n"););
         if (options->fuse == kNoFuse) {
           cut_all_sccs(prog, ddg);
           update_fcg_between_sccs(fcg, 0, 0, prog);
@@ -3133,7 +3133,7 @@ bool introduce_skew(PlutoProg *prog) {
   HyperplaneProperties *hProps = prog->hProps;
 
   if (!options->silent) {
-    printf("[pluto] Looking for tileabilty with loop skewing\n");
+    printf("[pluto] Looking for tileability with loop skewing\n");
   }
 
   double tstart = rtclock();
