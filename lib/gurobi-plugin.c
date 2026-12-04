@@ -106,7 +106,7 @@ static int64_t *get_ilp_solution_from_gurobi_problem(GRBmodel *lp,
     double x;
     int error = GRBgetdblattrelement(lp, GRB_DBL_ATTR_X, i, &x);
     check_error_gurobi(lp, error);
-    IF_DEBUG(printf("c%d = %ld, ", i, (int64_t)round(x)););
+    PLUTO_DEBUG(printf("c%d = %ld, ", i, (int64_t)round(x)););
     sol[i] = (int64_t)round(x);
   }
   return sol;
@@ -173,7 +173,7 @@ static bool pluto_constraints_solve_gurobi(GRBmodel *lp, double tol,
 
   double objval;
   GRBgetdblattr(lp, GRB_DBL_ATTR_OBJVAL, &objval);
-  IF_DEBUG(printf("Objective value: %0.6f\n", objval););
+  PLUTO_DEBUG(printf("Objective value: %0.6f\n", objval););
 
   return 0;
 }
@@ -305,9 +305,10 @@ int64_t *pluto_prog_constraints_lexmin_gurobi(const PlutoConstraints *cst,
   PlutoContext *context = cst->context;
   PlutoOptions *options = context->options;
 
-  IF_DEBUG(printf("[pluto] pluto_prog_constraints_lexmin_gurobi (%d variables, "
-                  "%d constraints)\n",
-                  cst->ncols - 1, cst->nrows););
+  PLUTO_DEBUG(
+      printf("[pluto] pluto_prog_constraints_lexmin_gurobi (%d variables, "
+             "%d constraints)\n",
+             cst->ncols - 1, cst->nrows););
   GRBloadenv(&env, NULL);
   GRBsetintparam(env, GRB_INT_PAR_OUTPUTFLAG, 0);
 
@@ -372,11 +373,11 @@ int64_t *pluto_prog_constraints_lexmin_gurobi(const PlutoConstraints *cst,
 
     for (int i = npar + 1; i < cst->ncols - 1; i++) {
       double x = scale_sols[col_iter++];
-      IF_DEBUG(printf("c%d = %ld, ", i, (int64_t)round(x)););
+      PLUTO_DEBUG(printf("c%d = %ld, ", i, (int64_t)round(x)););
       sol[i] = (int64_t)round(x);
     }
 
-    IF_DEBUG(printf("\n"););
+    PLUTO_DEBUG(printf("\n"););
     free(fpsol);
     free(scale_sols);
   } else {

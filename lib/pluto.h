@@ -33,19 +33,13 @@ typedef struct pluto_matrix PlutoMatrix;
 #define PLUTO_OSL_PRECISION 0
 #endif
 
-#define IF_DEBUG(foo)                                                          \
+#define PLUTO_DEBUG(foo)                                                       \
   {                                                                            \
     if (context->options->debug || context->options->moredebug) {              \
       foo;                                                                     \
     }                                                                          \
   }
-#define IF_DEBUG2(foo)                                                         \
-  {                                                                            \
-    if (context->options->moredebug) {                                         \
-      foo;                                                                     \
-    }                                                                          \
-  }
-#define IF_MORE_DEBUG(foo)                                                     \
+#define PLUTO_DEBUG_MORE(foo)                                                  \
   {                                                                            \
     if (context->options->moredebug) {                                         \
       foo;                                                                     \

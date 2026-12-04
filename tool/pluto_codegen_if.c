@@ -67,7 +67,7 @@ void pluto_gen_cloog_file(FILE *fp, const PlutoProg *prog) {
   int npar = prog->npar;
   PlutoContext *context = prog->context;
 
-  IF_DEBUG(printf("[pluto] generating Cloog file...\n"));
+  PLUTO_DEBUG(printf("[pluto] generating Cloog file...\n"));
   fprintf(fp, "# CLooG script generated automatically by PLUTO %s\n",
           PLUTO_VERSION);
   fprintf(fp, "# language: C\n");
@@ -278,9 +278,9 @@ int pluto_gen_cloog_code(const PlutoProg *prog, int cloogf, int cloogl,
 
   fprintf(outfp, "/* Start of CLooG code */\n");
   /* Get the code from CLooG */
-  IF_DEBUG(printf("[pluto] cloog_input_read\n"));
+  PLUTO_DEBUG(printf("[pluto] cloog_input_read\n"));
   input = cloog_input_read(cloogfp, cloogOptions);
-  IF_DEBUG(printf("[pluto] cloog_clast_create\n"));
+  PLUTO_DEBUG(printf("[pluto] cloog_clast_create\n"));
   root = cloog_clast_create_from_input(input, cloogOptions);
   if (options->prevector) {
     pluto_mark_vector(root, prog, cloogOptions);
@@ -400,8 +400,8 @@ int pluto_omp_parallelize(PlutoProg *prog) {
     }
   }
 
-  IF_DEBUG(fprintf(stdout, "[pluto] marked %d loop(s) parallel\n",
-                   num_parallel_loops));
+  PLUTO_DEBUG(fprintf(stdout, "[pluto] marked %d loop(s) parallel\n",
+                      num_parallel_loops));
 
   fclose(outfp);
 
@@ -419,8 +419,8 @@ osl_loop_p pluto_get_parallel_loop_list(const PlutoProg *prog,
 
   Ploop **ploops = pluto_get_dom_parallel_loops(prog, &nploops);
 
-  IF_DEBUG(printf("[pluto_parallel_loop_list] parallelizable loops\n"););
-  IF_DEBUG(pluto_loops_print(ploops, nploops););
+  PLUTO_DEBUG(printf("[pluto_parallel_loop_list] parallelizable loops\n"););
+  PLUTO_DEBUG(pluto_loops_print(ploops, nploops););
 
   for (i = 0; i < nploops; i++) {
     osl_loop_p newloop = osl_loop_malloc();
@@ -476,8 +476,8 @@ osl_loop_p pluto_get_vector_loop_list(const PlutoProg *prog) {
     if (!pluto_loop_is_innermost(ploops[i], prog))
       continue;
 
-    IF_DEBUG(printf("[pluto_get_vector_loop_list] marking loop\n"););
-    IF_DEBUG(pluto_loop_print(ploops[i]););
+    PLUTO_DEBUG(printf("[pluto_get_vector_loop_list] marking loop\n"););
+    PLUTO_DEBUG(pluto_loop_print(ploops[i]););
 
     osl_loop_p newloop = osl_loop_malloc();
 

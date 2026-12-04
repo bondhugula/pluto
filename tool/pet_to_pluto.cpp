@@ -231,7 +231,7 @@ static Stmt **pet_to_pluto_stmts(
   int nvar, npar, max_sched_rows;
   char **params;
 
-  IF_DEBUG(printf("[pluto] Pet to Pluto stmts\n"););
+  PLUTO_DEBUG(printf("[pluto] Pet to Pluto stmts\n"););
 
   npar = isl_set_dim(pscop->context, isl_dim_all);
   *nstmts = pscop->n_stmt;
@@ -244,8 +244,8 @@ static Stmt **pet_to_pluto_stmts(
   if (*nstmts == 0)
     return NULL;
 
-  IF_DEBUG(printf("[pluto] Pet SCoP context\n"););
-  IF_DEBUG(isl_set_dump(pscop->context););
+  PLUTO_DEBUG(printf("[pluto] Pet SCoP context\n"););
+  PLUTO_DEBUG(isl_set_dump(pscop->context););
 
   params = NULL;
   if (npar >= 1) {
@@ -592,9 +592,9 @@ PlutoProg *pet_to_pluto_prog(struct pet_scop *pscop, isl_ctx *ctx,
 
   pluto_constraints_free(prog->param_context);
   prog->param_context = isl_set_to_pluto_constraints(pscop->context, context);
-  IF_DEBUG(printf("[pluto] Pet SCoP context\n"));
-  IF_DEBUG(isl_set_dump(pscop->context););
-  IF_DEBUG(pluto_constraints_compact_print(stdout, prog->param_context));
+  PLUTO_DEBUG(printf("[pluto] Pet SCoP context\n"));
+  PLUTO_DEBUG(isl_set_dump(pscop->context););
+  PLUTO_DEBUG(pluto_constraints_compact_print(stdout, prog->param_context));
 
   if (options->codegen_context != -1) {
     for (int i = 0; i < prog->npar; i++) {

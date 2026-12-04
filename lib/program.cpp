@@ -694,7 +694,7 @@ int read_codegen_context_from_file(PlutoConstraints *codegen_context) {
   PlutoContext *context = codegen_context->context;
 
   if (fp) {
-    IF_DEBUG(printf("[Pluto] Reading from codegen.context\n"););
+    PLUTO_DEBUG(printf("[Pluto] Reading from codegen.context\n"););
     PlutoConstraints *cc = pluto_constraints_read(fp, context);
     fclose(fp);
     if (cc && cc->ncols == codegen_context->ncols) {
@@ -703,7 +703,7 @@ int read_codegen_context_from_file(PlutoConstraints *codegen_context) {
       return 0;
     }
     pluto_constraints_free(cc);
-    IF_DEBUG(printf("[WARNING] Failed to read from codegen.context\n"););
+    PLUTO_DEBUG(printf("[WARNING] Failed to read from codegen.context\n"););
   }
 
   return 1;

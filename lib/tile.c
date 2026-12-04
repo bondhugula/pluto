@@ -36,7 +36,7 @@ static int read_tile_sizes(int *tile_sizes, int *second_level_tile_size_ratios,
 
   PlutoOptions *options = context->options;
 
-  IF_DEBUG(printf("[pluto] Reading %d tile sizes\n", num_tile_dims););
+  PLUTO_DEBUG(printf("[pluto] Reading %d tile sizes\n", num_tile_dims););
 
   if (options->ft >= 0 && options->lt >= 0) {
     num_tile_dims = options->lt - options->ft + 1;
@@ -223,10 +223,10 @@ void pluto_tile(PlutoProg *prog) {
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
-  IF_DEBUG(printf("[pluto_tile] Outermost tilable bands\n"););
-  IF_DEBUG(pluto_bands_print(bands, nbands););
-  IF_DEBUG(printf("[pluto_tile] Innermost tilable bands\n"););
-  IF_DEBUG(pluto_bands_print(ibands, n_ibands););
+  PLUTO_DEBUG(printf("[pluto_tile] Outermost tilable bands\n"););
+  PLUTO_DEBUG(pluto_bands_print(bands, nbands););
+  PLUTO_DEBUG(printf("[pluto_tile] Innermost tilable bands\n"););
+  PLUTO_DEBUG(pluto_bands_print(ibands, n_ibands););
 
   num_tiled_levels = 0;
 
@@ -433,8 +433,9 @@ static bool pluto_create_tile_schedule_band(PlutoProg *prog, Band *band) {
     }
   }
 
-  IF_DEBUG(printf("[pluto_create_tile_schedule] Created tile schedule for "););
-  IF_DEBUG(printf("t%d to t%d\n", first + 1, loop_depths[nip_dims] + 1));
+  PLUTO_DEBUG(
+      printf("[pluto_create_tile_schedule] Created tile schedule for "););
+  PLUTO_DEBUG(printf("t%d to t%d\n", first + 1, loop_depths[nip_dims] + 1));
 
   /* Update dependence satisfaction levels (better to do this instead of
    * a complete complex dep satisfaction check since we know that the tile
@@ -463,8 +464,8 @@ static bool pluto_create_tile_schedule_band(PlutoProg *prog, Band *band) {
 /// Returns true if something was done.
 bool pluto_create_tile_schedule(PlutoProg *prog, Band **bands, int nbands) {
   PlutoContext *context = prog->context;
-  IF_DEBUG(printf("creating tile schedule for bands: \n"););
-  IF_DEBUG(pluto_bands_print(bands, nbands););
+  PLUTO_DEBUG(printf("creating tile schedule for bands: \n"););
+  PLUTO_DEBUG(pluto_bands_print(bands, nbands););
 
   bool retval = false;
   for (int i = 0; i < nbands; i++) {

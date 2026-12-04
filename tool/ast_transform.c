@@ -29,8 +29,8 @@ void pluto_mark_parallel(struct clast_stmt *root, const PlutoProg *prog,
   PlutoContext *context = prog->context;
   PlutoOptions *options = prog->context->options;
 
-  IF_DEBUG(printf("[pluto_mark_parallel] parallel loops\n"););
-  IF_DEBUG(pluto_loops_print(ploops, nploops););
+  PLUTO_DEBUG(printf("[pluto_mark_parallel] parallel loops\n"););
+  PLUTO_DEBUG(pluto_loops_print(ploops, nploops););
 
   for (unsigned i = 0; i < nploops; i++) {
     int innermost_split_level;
@@ -61,8 +61,8 @@ void pluto_mark_parallel(struct clast_stmt *root, const PlutoProg *prog,
         stmtids[j] = stmt->id + 1;
       }
 
-      IF_DEBUG(printf("\tLooking for loop\n"););
-      IF_DEBUG(pluto_loop_print(curr_loop););
+      PLUTO_DEBUG(printf("\tLooking for loop\n"););
+      PLUTO_DEBUG(pluto_loop_print(curr_loop););
 
       unsigned nloops, nstmts;
       int *stmts;
@@ -99,7 +99,7 @@ void pluto_mark_parallel(struct clast_stmt *root, const PlutoProg *prog,
           char *private_vars = (char *)malloc(512);
           strcpy(private_vars, "lbv,ubv");
           if (options->parallel) {
-            IF_DEBUG(printf("Marking %s parallel\n", loops[j]->iterator););
+            PLUTO_DEBUG(printf("Marking %s parallel\n", loops[j]->iterator););
             loops[j]->parallel = CLAST_PARALLEL_OMP;
             unsigned depth = curr_loop->depth + 1;
             depth++;
@@ -142,8 +142,8 @@ void pluto_mark_unroll_jam(struct clast_stmt *root, const PlutoProg *prog,
     }
     return;
   }
-  IF_DEBUG(printf("Unroll jam candidates \n"));
-  IF_DEBUG(pluto_loops_print(ujloops, num_ujloops));
+  PLUTO_DEBUG(printf("Unroll jam candidates \n"));
+  PLUTO_DEBUG(pluto_loops_print(ujloops, num_ujloops));
 
   for (unsigned i = 0; i < num_ujloops; i++) {
     char iter[13];
@@ -199,16 +199,16 @@ void pluto_mark_vector(struct clast_stmt *root, const PlutoProg *prog,
 
   Ploop **ploops = pluto_get_parallel_loops(prog, &nploops);
 
-  IF_DEBUG(printf("[pluto_mark_vector] parallel loops\n"););
-  IF_DEBUG(pluto_loops_print(ploops, nploops););
+  PLUTO_DEBUG(printf("[pluto_mark_vector] parallel loops\n"););
+  PLUTO_DEBUG(pluto_loops_print(ploops, nploops););
 
   for (i = 0; i < nploops; i++) {
     /* Only the innermost ones */
     if (!pluto_loop_is_innermost(ploops[i], prog))
       continue;
 
-    IF_DEBUG(printf("[pluto_mark_vector] marking loop vectorizable\n"););
-    IF_DEBUG(pluto_loop_print(ploops[i]););
+    PLUTO_DEBUG(printf("[pluto_mark_vector] marking loop vectorizable\n"););
+    PLUTO_DEBUG(pluto_loop_print(ploops[i]););
     char iter[13];
     sprintf(iter, "t%d", ploops[i]->depth + 1);
     int *stmtids = (int *)malloc(ploops[i]->nstmts * sizeof(int));

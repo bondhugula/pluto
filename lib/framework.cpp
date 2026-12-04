@@ -74,8 +74,8 @@ static void compute_permutability_constraints_dep(Dep *dep, PlutoProg *prog) {
 
   /* IMPORTANT: It's assumed that all statements are of dimensionality nvar */
 
-  IF_DEBUG(printf("[pluto] compute permutability constraints: Dep %d\n",
-                  dep->id + 1););
+  PLUTO_DEBUG(printf("[pluto] compute permutability constraints: Dep %d\n",
+                     dep->id + 1););
 
   int dest_stmt = dep->dest;
   int src_stmt = dep->src;
@@ -388,8 +388,8 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
       /* First time, compute the constraints */
       compute_permutability_constraints_dep(dep, prog);
 
-      IF_DEBUG(fprintf(stdout, "\tFor dep %d; num_constraints: %d\n", i + 1,
-                       dep->cst->nrows));
+      PLUTO_DEBUG(fprintf(stdout, "\tFor dep %d; num_constraints: %d\n", i + 1,
+                          dep->cst->nrows));
     }
     total_cst_rows += dep->cst->nrows;
   }
@@ -445,8 +445,8 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
       pluto_constraints_add(globcst, dep->cst);
     }
 
-    IF_DEBUG(fprintf(stdout, "\tAfter dep %d; num_constraints: %d\n", i + 1,
-                     globcst->nrows));
+    PLUTO_DEBUG(fprintf(stdout, "\tAfter dep %d; num_constraints: %d\n", i + 1,
+                        globcst->nrows));
     /* This is for optimization as opposed to for correctness. We will
      * simplify constraints only if it crosses the threshold: at the time
      * it crosses the threshold or at increments of 3000 thereon. Simplifying
@@ -460,9 +460,9 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
             CONSTRAINTS_SIMPLIFY_THRESHOLD + (3000U * inc)) {
       pluto_constraints_simplify(globcst);
       inc++;
-      IF_DEBUG(fprintf(stdout,
-                       "\tAfter dep %d; num_constraints_simplified: %d\n",
-                       i + 1, globcst->nrows));
+      PLUTO_DEBUG(fprintf(stdout,
+                          "\tAfter dep %d; num_constraints_simplified: %d\n",
+                          i + 1, globcst->nrows));
     }
   }
 
@@ -470,7 +470,7 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
 
   free(skipdeps);
 
-  IF_DEBUG(fprintf(
+  PLUTO_DEBUG(fprintf(
       stdout,
       "\tAfter all dependences: num constraints: %d, num variables: %d\n",
       globcst->nrows, globcst->ncols - 1));
@@ -496,7 +496,7 @@ get_feautrier_schedule_constraints_dep(Dep *dep, PlutoProg *prog) {
 
   /* IMPORTANT: It's assumed that all statements are of dimensionality nvar */
 
-  IF_DEBUG(
+  PLUTO_DEBUG(
       printf("[pluto] get 1-d scheduling constraints: Dep %d\n", dep->id + 1););
 
   dest_stmt = dep->dest;
@@ -631,10 +631,10 @@ get_feautrier_schedule_constraints(PlutoProg *prog,
     PlutoConstraints *fcst_d =
         get_feautrier_schedule_constraints_dep(dep, prog);
 
-    IF_DEBUG(fprintf(stdout, "\tFor dep %d; num_constraints: %d\n", i + 1,
-                     fcst_d->nrows));
-    IF_MORE_DEBUG(fprintf(stdout, "Constraints for dep %d\n", i + 1));
-    IF_MORE_DEBUG(pluto_constraints_pretty_print(stdout, fcst_d));
+    PLUTO_DEBUG(fprintf(stdout, "\tFor dep %d; num_constraints: %d\n", i + 1,
+                        fcst_d->nrows));
+    PLUTO_DEBUG_MORE(fprintf(stdout, "Constraints for dep %d\n", i + 1));
+    PLUTO_DEBUG_MORE(pluto_constraints_pretty_print(stdout, fcst_d));
 
     pluto_constraints_add(fcst, fcst_d);
     assert(fcst->nrows >= fcst_d->nrows);
@@ -643,9 +643,9 @@ get_feautrier_schedule_constraints(PlutoProg *prog,
         fcst->nrows - fcst_d->nrows <
             CONSTRAINTS_SIMPLIFY_THRESHOLD + (1000 * inc)) {
       pluto_constraints_simplify(fcst);
-      IF_DEBUG(fprintf(stdout,
-                       "\tAfter dep %d; num_constraints_simplified: %d\n",
-                       i + 1, fcst->nrows));
+      PLUTO_DEBUG(fprintf(stdout,
+                          "\tAfter dep %d; num_constraints_simplified: %d\n",
+                          i + 1, fcst->nrows));
       if (fcst->nrows >= CONSTRAINTS_SIMPLIFY_THRESHOLD + (1000 * inc)) {
         inc++;
       }
@@ -654,11 +654,11 @@ get_feautrier_schedule_constraints(PlutoProg *prog,
   }
   pluto_constraints_simplify(fcst);
 
-  IF_DEBUG(fprintf(
+  PLUTO_DEBUG(fprintf(
       stdout,
       "\tAfter all dependences: num constraints: %d, num variables: %d\n",
       fcst->nrows, fcst->ncols - 1));
-  IF_DEBUG2(pluto_constraints_pretty_print(stdout, fcst));
+  PLUTO_DEBUG_MORE(pluto_constraints_pretty_print(stdout, fcst));
 
   return fcst;
 }
@@ -697,7 +697,8 @@ PlutoConstraints **get_stmt_lin_ind_constraints(Stmt *stmt,
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
-  IF_DEBUG(printf("[pluto] get_stmt_ortho constraints S%d\n", stmt->id + 1););
+  PLUTO_DEBUG(
+      printf("[pluto] get_stmt_ortho constraints S%d\n", stmt->id + 1););
 
   /* Transformation has full column rank already */
   if (pluto_stmt_get_num_ind_hyps(stmt) >= stmt->dim_orig) {
@@ -843,10 +844,10 @@ PlutoConstraints **get_stmt_lin_ind_constraints(Stmt *stmt,
 
   *orthonum = p;
 
-  IF_DEBUG2(printf("Ortho constraints for S%d; %d disjuncts\n", stmt->id + 1,
-                   *orthonum - 1));
+  PLUTO_DEBUG_MORE(printf("Ortho constraints for S%d; %d disjuncts\n",
+                          stmt->id + 1, *orthonum - 1));
   for (int i = 0; i < *orthonum; i++) {
-    IF_DEBUG2(pluto_constraints_compact_print(stdout, orthcst[i]));
+    PLUTO_DEBUG_MORE(pluto_constraints_compact_print(stdout, orthcst[i]));
   }
 
   /* Free the unnecessary ones */
@@ -890,7 +891,8 @@ PlutoConstraints *get_non_trivial_sol_constraints(const PlutoProg *prog,
     for (int i = 0; i < nstmts; i++) {
       /* Don't add the constraint if enough solutions have been found */
       if (pluto_stmt_get_num_ind_hyps(stmts[i]) >= stmts[i]->dim_orig) {
-        IF_DEBUG2(fprintf(stdout, "non-zero cst: skipping stmt %d\n", i));
+        PLUTO_DEBUG_MORE(
+            fprintf(stdout, "non-zero cst: skipping stmt %d\n", i));
         continue;
       }
       int stmt_offset = coeff_offset + i * (nvar + 1);
@@ -907,7 +909,8 @@ PlutoConstraints *get_non_trivial_sol_constraints(const PlutoProg *prog,
     for (int i = 0; i < nstmts; i++) {
       /* Don't add the constraint if enough solutions have been found */
       if (pluto_stmt_get_num_ind_hyps(stmts[i]) >= stmts[i]->dim_orig) {
-        IF_DEBUG2(fprintf(stdout, "non-zero cst: skipping stmt %d\n", i));
+        PLUTO_DEBUG_MORE(
+            fprintf(stdout, "non-zero cst: skipping stmt %d\n", i));
         continue;
       }
       int stmt_offset = coeff_offset + i * (nvar + 1);
@@ -948,14 +951,14 @@ PlutoConstraints *get_coeff_bounding_constraints(const PlutoProg *prog) {
   }
   /* Lower bound for transformation coefficients (all non-negative) */
   for (int i = trans_coeff_offset; i < (int)cst->ncols - 1; i++) {
-    IF_DEBUG2(
+    PLUTO_DEBUG_MORE(
         printf("Adding lower bound %d for transformation coefficients\n", 0););
     pluto_constraints_add_lb(cst, i, 0);
   }
 
   if (options->coeff_bound != -1) {
     for (int i = trans_coeff_offset; i < (int)cst->ncols - 1; i++) {
-      IF_DEBUG2(
+      PLUTO_DEBUG_MORE(
           printf("Adding upper bound %d for transformation coefficients\n",
                  options->coeff_bound););
       pluto_constraints_add_ub(cst, i, options->coeff_bound);
@@ -972,7 +975,7 @@ PlutoConstraints *get_coeff_bounding_constraints(const PlutoProg *prog) {
      */
     if (ub >= 10) {
       for (int i = trans_coeff_offset; i < (int)cst->ncols - 1; i++) {
-        IF_DEBUG2(
+        PLUTO_DEBUG_MORE(
             printf("Adding upper bound %d for transformation coefficients\n",
                    ub););
         pluto_constraints_add_ub(cst, i, ub);
@@ -1104,7 +1107,7 @@ int pluto_compute_dep_satisfaction_precise(PlutoProg *prog) {
   int i, num_satisfied;
   PlutoContext *context = prog->context;
 
-  IF_DEBUG(printf("[pluto] computing_dep_satisfaction_precise\n"););
+  PLUTO_DEBUG(printf("[pluto] computing_dep_satisfaction_precise\n"););
 
   for (i = 0; i < prog->ndeps; i++) {
     prog->deps[i]->satisfied = false;
@@ -1136,7 +1139,7 @@ int pluto_compute_dep_satisfaction_precise(PlutoProg *prog) {
       }
       if (pluto_constraints_is_empty(dep->depsat_poly)) {
         dep->satisfied = true;
-        IF_MORE_DEBUG(printf("\tdep %d satisfied\n", dep->id + 1););
+        PLUTO_DEBUG_MORE(printf("\tdep %d satisfied\n", dep->id + 1););
         if (!IS_RAR(dep->type))
           num_satisfied++;
         break;
@@ -1147,8 +1150,8 @@ int pluto_compute_dep_satisfaction_precise(PlutoProg *prog) {
       dep->satvec[level] = 0;
     }
   }
-  IF_DEBUG(printf("\t %d (out of %d) dep(s) satisfied\n", num_satisfied,
-                  prog->ndeps););
+  PLUTO_DEBUG(printf("\t %d (out of %d) dep(s) satisfied\n", num_satisfied,
+                     prog->ndeps););
   return num_satisfied;
 }
 
@@ -1465,8 +1468,8 @@ get_face_with_concurrent_start_for_stmts(PlutoProg *prog,
   pluto_constraints_free(fcst);
 
   if (!sol) {
-    IF_DEBUG(printf("[pluto] get_face_with_concurrent_start: no valid 1-d "
-                    "schedules \n"););
+    PLUTO_DEBUG(printf("[pluto] get_face_with_concurrent_start: no valid 1-d "
+                       "schedules \n"););
     return NULL;
   }
 
@@ -1486,14 +1489,15 @@ get_face_with_concurrent_start_for_stmts(PlutoProg *prog,
   }
   free(sol);
 
-  IF_DEBUG(printf("[pluto] get_face_with_concurrent_start: 1-d schedules\n"););
+  PLUTO_DEBUG(
+      printf("[pluto] get_face_with_concurrent_start: 1-d schedules\n"););
   unsigned s = 0;
   for (auto *stmt : stmts) {
-    IF_DEBUG(printf("\tf(S%d) = ", stmt->id + 1););
-    IF_DEBUG(pluto_affine_function_print(stdout, conc_start_faces->val[s++],
-                                         nvar + npar,
-                                         (const char **)stmt->domain->names););
-    IF_DEBUG(printf("\n"););
+    PLUTO_DEBUG(printf("\tf(S%d) = ", stmt->id + 1););
+    PLUTO_DEBUG(pluto_affine_function_print(
+                    stdout, conc_start_faces->val[s++], nvar + npar,
+                    (const char **)stmt->domain->names););
+    PLUTO_DEBUG(printf("\n"););
   }
 
   /* 1-d schedule should be parallel to an iteration space boundary
@@ -1510,12 +1514,12 @@ get_face_with_concurrent_start_for_stmts(PlutoProg *prog,
 
   if (s < stmts.size()) {
     pluto_matrix_free(conc_start_faces);
-    IF_DEBUG(printf("[pluto] No iteration space faces with concurrent start "
-                    "for all statements\n"););
+    PLUTO_DEBUG(printf("[pluto] No iteration space faces with concurrent start "
+                       "for all statements\n"););
     return NULL;
   }
 
-  IF_DEBUG(
+  PLUTO_DEBUG(
       printf(
           "[pluto] faces with concurrent start found for all statements\n"););
 
@@ -1527,8 +1531,8 @@ get_face_with_concurrent_start_for_stmts(PlutoProg *prog,
 /// pluto.c for diamond tiling.
 PlutoMatrix *get_face_with_concurrent_start(PlutoProg *prog, Band *band) {
   PlutoContext *context = prog->context;
-  IF_DEBUG(printf("[pluto] get_face_with_concurrent_start for band\n\t"););
-  IF_DEBUG(pluto_band_print(band););
+  PLUTO_DEBUG(printf("[pluto] get_face_with_concurrent_start for band\n\t"););
+  PLUTO_DEBUG(pluto_band_print(band););
 
   std::vector<Stmt *> stmts;
   stmts.reserve(band->loop->nstmts);
