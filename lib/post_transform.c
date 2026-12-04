@@ -163,9 +163,9 @@ Ploop *get_best_vectorizable_loop(Ploop **loops, int nloops, PlutoProg *prog) {
       max_score = score;
       best_loop = loops[l];
     }
-    IF_DEBUG(
+    PLUTO_DEBUG(
         printf("[pluto-intra-tile-opt] Score for loop %d: %d\n", l, score));
-    IF_DEBUG(pluto_loop_print(loops[l]));
+    PLUTO_DEBUG(pluto_loop_print(loops[l]));
   }
   return best_loop;
 }
@@ -267,7 +267,7 @@ Band **fuse_per_stmt_bands(Band **per_stmt_bands, unsigned nbands,
       /* If the statements in the bands i and j are not fused, then do not merge
        * the bands. */
       if (!are_stmts_fused_in_band(per_stmt_bands, i, j, num_tiled_levels)) {
-        IF_DEBUG(
+        PLUTO_DEBUG(
             printf("Stmts in bands %d and %d are distributed in tile space\n",
                    i, j););
         continue;
@@ -286,12 +286,12 @@ Band **fuse_per_stmt_bands(Band **per_stmt_bands, unsigned nbands,
   /* Fuse bands based on band map. Note that band map will be sorted, and
    * band_map[i] will be the id of the smallest band with which band[i] has to
    * be fused. */
-  IF_DEBUG(printf("Total number of fused bands %d\n", total_bands););
+  PLUTO_DEBUG(printf("Total number of fused bands %d\n", total_bands););
   Band **fused_bands = (Band **)malloc(total_bands * sizeof(Band *));
   unsigned nfbands = 0;
 
   for (unsigned i = 0; i < nbands; i++) {
-    IF_DEBUG(printf("Band %d to be fused with band %d\n", i, band_map[i]););
+    PLUTO_DEBUG(printf("Band %d to be fused with band %d\n", i, band_map[i]););
     if (band_map[i] >= nfbands) {
       fused_bands[nfbands++] = pluto_band_dup(per_stmt_bands[i]);
       continue;
@@ -320,7 +320,7 @@ static bool make_parallel_loop_innermost(Band *band, unsigned num_tiled_levels,
   unsigned nloops;
   Ploop **loops = pluto_get_loops_under(band->loop->stmts, band->loop->nstmts,
                                         depth, prog, &nloops);
-  IF_DEBUG(pluto_loops_print(loops, nloops););
+  PLUTO_DEBUG(pluto_loops_print(loops, nloops););
   unsigned nploops = 0;
   Ploop **par_loops = (Ploop **)malloc(nloops * sizeof(Ploop *));
   unsigned innermost_loop_depth = band->loop->depth;
@@ -336,8 +336,8 @@ static bool make_parallel_loop_innermost(Band *band, unsigned num_tiled_levels,
   bool retval = false;
   Ploop *best_loop = get_best_vectorizable_loop(par_loops, nploops, prog);
   if (best_loop && !pluto_loop_is_innermost(best_loop, prog)) {
-    IF_DEBUG(printf("[pluto] intra_tile_opt: loop to be made innermost: "););
-    IF_DEBUG(pluto_loop_print(best_loop););
+    PLUTO_DEBUG(printf("[pluto] intra_tile_opt: loop to be made innermost: "););
+    PLUTO_DEBUG(pluto_loop_print(best_loop););
 
     bool move_across_scalar_hyperplanes = true;
     pluto_make_innermost_loop(best_loop, innermost_loop_depth + 1,
@@ -392,7 +392,7 @@ bool pluto_intra_tile_optimize_band(Band *band, int num_tiled_levels,
   for (unsigned i = 0; i < num_fused_bands; i++) {
     Band *band = ibands[i];
     int depth = band->loop->depth + num_tiled_levels * band->width;
-    IF_DEBUG(printf("Getting loop at depth  %d\n", depth););
+    PLUTO_DEBUG(printf("Getting loop at depth  %d\n", depth););
 
     unsigned nloops;
     Ploop **loops = pluto_get_loops_under(band->loop->stmts, band->loop->nstmts,
@@ -400,8 +400,9 @@ bool pluto_intra_tile_optimize_band(Band *band, int num_tiled_levels,
     Ploop *best_loop = get_best_vectorizable_loop(loops, nloops, prog);
 
     if (best_loop && !pluto_loop_is_innermost(best_loop, prog)) {
-      IF_DEBUG(printf("[pluto] intra_tile_opt: loop to be made innermost: "););
-      IF_DEBUG(pluto_loop_print(best_loop););
+      PLUTO_DEBUG(
+          printf("[pluto] intra_tile_opt: loop to be made innermost: "););
+      PLUTO_DEBUG(pluto_loop_print(best_loop););
 
       /* The last level in the innermost permutable band. This is true only if
        * the outermost permutable band and innermost permutable band are the

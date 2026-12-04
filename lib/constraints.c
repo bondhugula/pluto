@@ -218,7 +218,7 @@ PlutoConstraints *farkas_lemma_affine(const PlutoConstraints *dom,
 
   assert(phi->nrows == dom->ncols);
 
-  IF_MORE_DEBUG(printf("[farkas_lemma_affine]\n"););
+  PLUTO_DEBUG_MORE(printf("[farkas_lemma_affine]\n"););
 
   /* Convert everything into inequalities of >= 0 form */
   PlutoConstraints *idom = pluto_constraints_to_pure_inequalities_single(dom);
@@ -267,9 +267,9 @@ PlutoConstraints *farkas_lemma_affine(const PlutoConstraints *dom,
   for (unsigned i = 0; i < idom->nrows; i++) {
     int best_elim =
         pluto_constraints_best_elim_candidate(farkas, idom->nrows - i);
-    IF_MORE_DEBUG(printf("[farkas_lemma_affine] eliminating multiplier %d "
-                         "(c_%c) from %d constraints\n",
-                         i, 'i' + best_elim, farkas->nrows));
+    PLUTO_DEBUG_MORE(printf("[farkas_lemma_affine] eliminating multiplier %d "
+                            "(c_%c) from %d constraints\n",
+                            i, 'i' + best_elim, farkas->nrows));
     fourier_motzkin_eliminate_smart(farkas, best_elim);
   }
   assert(farkas->ncols == phi->ncols);
@@ -940,9 +940,10 @@ int64_t *pluto_constraints_lexmin_pip(const PlutoConstraints *cst, int negvar) {
   PlutoMatrix *pipmat;
   PlutoContext *context = cst->context;
 
-  IF_DEBUG2(printf("[pluto] pluto_constraints_lexmin_pip (%d variables, %d "
-                   "constraints)\n",
-                   cst->ncols - 1, cst->nrows););
+  PLUTO_DEBUG_MORE(
+      printf("[pluto] pluto_constraints_lexmin_pip (%d variables, %d "
+             "constraints)\n",
+             cst->ncols - 1, cst->nrows););
 
   pipmat = pluto_matrix_alloc(cst->nrows, cst->ncols + 1, cst->context);
 
@@ -1075,10 +1076,10 @@ static int64_t *get_ilp_solution_from_glpk_problem(glp_prob *lp,
   sol = (int64_t *)malloc(sizeof(int64_t) * ncols);
   for (i = 0; i < glp_get_num_cols(lp); i++) {
     double x = glp_mip_col_val(lp, i + 1);
-    IF_DEBUG(printf("c%d = %ld, ", i, (int64_t)round(x)););
+    PLUTO_DEBUG(printf("c%d = %ld, ", i, (int64_t)round(x)););
     sol[i] = (int64_t)round(x);
   }
-  IF_DEBUG(printf("\n"););
+  PLUTO_DEBUG(printf("\n"););
   return sol;
 }
 
@@ -1095,7 +1096,7 @@ static void set_glpk_problem_params(glp_prob *lp, PlutoContext *context) {
   parm.presolve = GLP_ON;
 
   parm.msg_lev = GLP_MSG_OFF;
-  IF_MORE_DEBUG(parm.msg_lev = GLP_MSG_ALL;);
+  PLUTO_DEBUG_MORE(parm.msg_lev = GLP_MSG_ALL;);
 
   glp_scale_prob(lp, GLP_SF_AUTO);
   glp_adv_basis(lp, 0);
@@ -1109,10 +1110,11 @@ static void find_optimal_solution_glpk(glp_prob *lp, double tol,
   /* The default is 1e-5; one may need to reduce it even further
    * depending on how large a coefficient we might see */
   iocp.tol_int = tol;
-  IF_MORE_DEBUG(printf("Setting GLPK integer tolerance to %e\n", iocp.tol_int));
+  PLUTO_DEBUG_MORE(
+      printf("Setting GLPK integer tolerance to %e\n", iocp.tol_int));
 
   iocp.msg_lev = GLP_MSG_OFF;
-  IF_MORE_DEBUG(iocp.msg_lev = GLP_MSG_ALL;);
+  PLUTO_DEBUG_MORE(iocp.msg_lev = GLP_MSG_ALL;);
 
   /* Find optimal solution */
   glp_intopt(lp, &iocp);
@@ -1144,7 +1146,7 @@ static int pluto_constraints_solve_glpk(glp_prob *lp, PlutoContext *context) {
   }
 
   double z = glp_mip_obj_val(lp);
-  IF_DEBUG(printf("Objective value: z = %lf\n", z););
+  PLUTO_DEBUG(printf("Objective value: z = %lf\n", z););
 
   return 0;
 }
@@ -1172,7 +1174,7 @@ static double *pluto_mip_scale_solutions_glpk(glp_prob *ilp,
   }
 
   double z = glp_mip_obj_val(ilp);
-  IF_DEBUG(printf("z = %lf\n", z););
+  PLUTO_DEBUG(printf("z = %lf\n", z););
 
   scale_sols = get_lp_solution_from_glpk_problem(ilp);
   return scale_sols;
@@ -1192,9 +1194,10 @@ static glp_prob *get_scaling_lp_glpk(double *fpsol, int num_sols, double **val,
    * they are higher than the INT_TOL limit set. */
   num_sols_to_be_scaled = num_sols - npar - 1;
 
-  IF_DEBUG(printf("[Pluto]: Number of connected components: %d\n", num_ccs););
-  IF_DEBUG(printf("[Pluto]: Number of solutions to be scaled: %d\n",
-                  num_sols_to_be_scaled););
+  PLUTO_DEBUG(
+      printf("[Pluto]: Number of connected components: %d\n", num_ccs););
+  PLUTO_DEBUG(printf("[Pluto]: Number of solutions to be scaled: %d\n",
+                     num_sols_to_be_scaled););
 
   lp = glp_create_prob();
   glp_set_obj_dir(lp, GLP_MIN);
@@ -1248,9 +1251,10 @@ int64_t *pluto_prog_constraints_lexmin_glpk(const PlutoConstraints *cst,
   PlutoContext *context = cst->context;
   PlutoOptions *options = context->options;
 
-  IF_DEBUG(printf("[pluto] pluto_prog_constraints_lexmin_glpk (%d variables, "
-                  "%d constraints)\n",
-                  cst->ncols - 1, cst->nrows););
+  PLUTO_DEBUG(
+      printf("[pluto] pluto_prog_constraints_lexmin_glpk (%d variables, "
+             "%d constraints)\n",
+             cst->ncols - 1, cst->nrows););
 
   glp_prob *lp;
   lp = glp_create_prob();
@@ -1270,7 +1274,7 @@ int64_t *pluto_prog_constraints_lexmin_glpk(const PlutoConstraints *cst,
       glp_set_col_kind(lp, i + 1, GLP_IV);
     }
   }
-  IF_DEBUG(glp_write_lp(lp, NULL, "pluto-debug-glpk.lp"););
+  PLUTO_DEBUG(glp_write_lp(lp, NULL, "pluto-debug-glpk.lp"););
 
   is_unsat = pluto_constraints_solve_glpk(lp, context);
 
@@ -1299,10 +1303,11 @@ int64_t *pluto_prog_constraints_lexmin_glpk(const PlutoConstraints *cst,
      * used further down the tool chain, they are scaled by the maximum scaling
      * factor. */
     int64_t max_scale_factor = (int64_t)round(glp_mip_col_val(lp, 1));
-    IF_MORE_DEBUG(printf("Scaling Factor for CC 1:%ld\n", max_scale_factor););
+    PLUTO_DEBUG_MORE(
+        printf("Scaling Factor for CC 1:%ld\n", max_scale_factor););
     for (j = 0; j < num_ccs; j++) {
-      IF_MORE_DEBUG(printf("Scaling Factor for CC %d:%ld\n", j + 1,
-                           (int64_t)round(glp_mip_col_val(lp, j + 1))););
+      PLUTO_DEBUG_MORE(printf("Scaling Factor for CC %d:%ld\n", j + 1,
+                              (int64_t)round(glp_mip_col_val(lp, j + 1))););
       if (scale_sols[j] > max_scale_factor) {
         max_scale_factor = (int64_t)round(scale_sols[j]);
       }
@@ -1315,10 +1320,10 @@ int64_t *pluto_prog_constraints_lexmin_glpk(const PlutoConstraints *cst,
     int col_iter = num_ccs;
     for (j = npar + 1; j < cst->ncols - 1; j++) {
       double x = scale_sols[col_iter++];
-      IF_DEBUG(printf("c%d = %ld, ", j, (int64_t)round(x)););
+      PLUTO_DEBUG(printf("c%d = %ld, ", j, (int64_t)round(x)););
       sol[j] = (int64_t)round(x);
     }
-    IF_DEBUG(printf("\n"););
+    PLUTO_DEBUG(printf("\n"););
 
     glp_delete_prob(lp);
     free(fpsol);
@@ -1356,7 +1361,7 @@ double *pluto_fcg_constraints_lexmin_glpk(const PlutoConstraints *cst,
       glp_set_col_kind(lp, i + 1, GLP_IV);
     }
   }
-  IF_DEBUG(glp_write_lp(lp, NULL, "pluto-pairwise-constraints-glpk.lp"););
+  PLUTO_DEBUG(glp_write_lp(lp, NULL, "pluto-pairwise-constraints-glpk.lp"););
 
   is_unsat = pluto_constraints_solve_glpk(lp, cst->context);
 

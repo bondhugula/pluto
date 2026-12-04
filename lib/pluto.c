@@ -60,14 +60,14 @@ int dep_satisfaction_update(PlutoProg *prog, int level) {
 
   num_new_carried = 0;
 
-  IF_DEBUG(printf("[pluto] dep_satisfaction_update (level %d)\n", level););
+  PLUTO_DEBUG(printf("[pluto] dep_satisfaction_update (level %d)\n", level););
 
   for (i = 0; i < ndeps; i++) {
     Dep *dep = deps[i];
     if (!dep_is_satisfied(dep)) {
       dep->satisfied = dep_satisfaction_test(dep, prog, level);
       if (dep->satisfied) {
-        IF_MORE_DEBUG(
+        PLUTO_DEBUG_MORE(
             printf("[pluto] dep_satisfaction_update: dep %d satisfied\n",
                    i + 1););
         if (!IS_RAR(dep->type))
@@ -76,7 +76,7 @@ int dep_satisfaction_update(PlutoProg *prog, int level) {
       }
     }
   }
-  IF_DEBUG(printf("\t %d dep(s) satisfied\n", num_new_carried););
+  PLUTO_DEBUG(printf("\t %d dep(s) satisfied\n", num_new_carried););
 
   return num_new_carried;
 }
@@ -99,7 +99,7 @@ void pluto_dep_satisfaction_reset(PlutoProg *prog) {
   int i;
   PlutoContext *context = prog->context;
 
-  IF_DEBUG(printf("[pluto] pluto_dep_satisfaction_reset\n"););
+  PLUTO_DEBUG(printf("[pluto] pluto_dep_satisfaction_reset\n"););
 
   for (i = 0; i < prog->ndeps; i++) {
     prog->deps[i]->satisfied = false;
@@ -116,7 +116,7 @@ void pluto_compute_dep_satisfaction(PlutoProg *prog) {
   int i, level;
   PlutoContext *context = prog->context;
 
-  IF_DEBUG(printf("[pluto] pluto_compute_dep_satisfaction\n"););
+  PLUTO_DEBUG(printf("[pluto] pluto_compute_dep_satisfaction\n"););
 
   pluto_dep_satisfaction_reset(prog);
 
@@ -175,15 +175,17 @@ get_coeff_bounding_constraints_for_cone_complement(PlutoProg *prog) {
   for (int s = 0; s < nstmts; s++) {
     for (i = 0; i < nvar; i++) {
       /* Set this to -4 (is enough) */
-      IF_DEBUG2(printf("[pluto_get_coeff_bound_for_cone_complement] Adding "
-                       "lower bound %d for stmt dim coefficients\n",
-                       -4););
+      PLUTO_DEBUG_MORE(
+          printf("[pluto_get_coeff_bound_for_cone_complement] Adding "
+                 "lower bound %d for stmt dim coefficients\n",
+                 -4););
       pluto_constraints_add_lb(cst, npar + 1 + s * (nvar + 1) + i, -4);
     }
     /* Translation coefficients need not be negative */
-    IF_DEBUG2(printf("[pluto_get_coeff_bound_for_cone_complement] Adding lower "
-                     "bound %d for stmt translation coefficient\n",
-                     0););
+    PLUTO_DEBUG_MORE(
+        printf("[pluto_get_coeff_bound_for_cone_complement] Adding lower "
+               "bound %d for stmt translation coefficient\n",
+               0););
     pluto_constraints_add_lb(cst, npar + 1 + s * (nvar + 1) + nvar, 0);
   }
   return cst;
@@ -281,9 +283,9 @@ int64_t *pluto_prog_constraints_lexmin(PlutoConstraints *cst, PlutoProg *prog) {
       j += stmts[i]->dim_orig + 1;
     }
   }
-  IF_DEBUG(printf("[pluto] pluto_prog_constraints_lexmin (%d variables, %d "
-                  "constraints)\n",
-                  cst->ncols - 1, cst->nrows););
+  PLUTO_DEBUG(printf("[pluto] pluto_prog_constraints_lexmin (%d variables, %d "
+                     "constraints)\n",
+                     cst->ncols - 1, cst->nrows););
 
   int64_t *sol = NULL;
   /* Solve the constraints using the chosen solver. */
@@ -413,7 +415,8 @@ unsigned cut_between_sccs(PlutoProg *prog, Graph *ddg, int scc1, int scc2) {
     return 0;
   }
 
-  IF_DEBUG(printf("[pluto] Cutting between SCC id %d and id %d\n", scc1, scc2));
+  PLUTO_DEBUG(
+      printf("[pluto] Cutting between SCC id %d and id %d\n", scc1, scc2));
 
   pluto_prog_add_hyperplane(prog, prog->num_hyperplanes, H_SCALAR);
 
@@ -431,7 +434,7 @@ unsigned cut_between_sccs(PlutoProg *prog, Graph *ddg, int scc1, int scc2) {
   unsigned num_satisfied =
       dep_satisfaction_update(prog, stmts[0]->trans->nrows - 1);
   if (num_satisfied >= 1) {
-    IF_DEBUG(
+    PLUTO_DEBUG(
         pluto_transformation_print_level(prog, prog->num_hyperplanes - 1););
     ddg_update(ddg, prog);
   } else {
@@ -452,10 +455,10 @@ unsigned cut_all_sccs(PlutoProg *prog, Graph *ddg) {
   int npar = prog->npar;
   PlutoContext *context = prog->context;
 
-  IF_DEBUG(printf("[pluto] Cutting between all SCCs\n"));
+  PLUTO_DEBUG(printf("[pluto] Cutting between all SCCs\n"));
 
   if (ddg->num_sccs == 1) {
-    IF_DEBUG(printf("\tonly one SCC\n"));
+    PLUTO_DEBUG(printf("\tonly one SCC\n"));
     return 0;
   }
 
@@ -469,7 +472,8 @@ unsigned cut_all_sccs(PlutoProg *prog, Graph *ddg) {
     stmts[i]->trans->val[stmts[i]->trans->nrows - 1][nvar + npar] =
         stmts[i]->scc_id;
   }
-  IF_DEBUG(pluto_transformation_print_level(prog, prog->num_hyperplanes - 1););
+  PLUTO_DEBUG(
+      pluto_transformation_print_level(prog, prog->num_hyperplanes - 1););
   unsigned num_satisfied =
       dep_satisfaction_update(prog, stmts[0]->trans->nrows - 1);
   ddg_update(ddg, prog);
@@ -496,7 +500,7 @@ static unsigned cut_scc_dim_based(PlutoProg *prog, Graph *ddg) {
   if (ddg->num_sccs == 1)
     return 0;
 
-  IF_DEBUG(printf("Cutting based on SCC dimensionalities\n"));
+  PLUTO_DEBUG(printf("Cutting based on SCC dimensionalities\n"));
 
   unsigned cur_max_dim = ddg->sccs[0].max_dim;
 
@@ -524,7 +528,7 @@ static unsigned cut_scc_dim_based(PlutoProg *prog, Graph *ddg) {
       dep_satisfaction_update(prog, stmts[0]->trans->nrows - 1);
 
   if (num_new_carried >= 1) {
-    IF_DEBUG(
+    PLUTO_DEBUG(
         pluto_transformation_print_level(prog, prog->num_hyperplanes - 1););
     ddg_update(ddg, prog);
   } else {
@@ -619,7 +623,7 @@ static PlutoConstraints *get_linear_ind_constraints(const PlutoProg *prog,
   Stmt **stmts;
   PlutoContext *context = prog->context;
 
-  IF_DEBUG(printf("[pluto] get_linear_ind_constraints\n"););
+  PLUTO_DEBUG(printf("[pluto] get_linear_ind_constraints\n"););
 
   npar = prog->npar;
   nvar = prog->nvar;
@@ -648,7 +652,7 @@ static PlutoConstraints *get_linear_ind_constraints(const PlutoProg *prog,
       /* Look for linearly independent hyperplanes for all stmts */
       for (j = 0; j < nstmts; j++) {
         if (orthonum[j] >= 1) {
-          IF_DEBUG2(printf("Added ortho constraints for S%d\n", j + 1););
+          PLUTO_DEBUG_MORE(printf("Added ortho constraints for S%d\n", j + 1););
           pluto_constraints_add(indcst, orthcst[j][orthonum[j] - 1]);
         }
       }
@@ -665,8 +669,9 @@ static PlutoConstraints *get_linear_ind_constraints(const PlutoProg *prog,
       }
       indcst->val[0][ncols - 1] = -1;
       indcst->nrows = 1;
-      IF_DEBUG2(printf("Added \"at least one\" linear ind constraints\n"););
-      IF_DEBUG2(pluto_constraints_pretty_print(stdout, indcst););
+      PLUTO_DEBUG_MORE(
+          printf("Added \"at least one\" linear ind constraints\n"););
+      PLUTO_DEBUG_MORE(pluto_constraints_pretty_print(stdout, indcst););
     }
   }
 
@@ -724,10 +729,10 @@ int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
-  IF_DEBUG(fprintf(stdout,
-                   "[pluto] find_permutable_hyperplanes: max "
-                   "solution(s): %d; band depth: %d\n",
-                   max_sols, band_depth));
+  PLUTO_DEBUG(fprintf(stdout,
+                      "[pluto] find_permutable_hyperplanes: max "
+                      "solution(s): %d; band depth: %d\n",
+                      max_sols, band_depth));
 
   assert(max_sols >= 0);
 
@@ -757,14 +762,14 @@ int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
 
     PlutoConstraints *indcst =
         get_linear_ind_constraints(prog, currcst, hyp_search_mode);
-    IF_DEBUG2(printf("linear independence constraints\n"));
-    IF_DEBUG2(pluto_constraints_pretty_print(stdout, indcst););
+    PLUTO_DEBUG_MORE(printf("linear independence constraints\n"));
+    PLUTO_DEBUG_MORE(pluto_constraints_pretty_print(stdout, indcst););
 
     if (indcst->nrows == 0) {
       /* If we don't have any independence constraints, we would end
        * up finding the same solution that was found earlier; so we
        * won't find anything new */
-      IF_DEBUG(printf("No linearly independent rows\n"););
+      PLUTO_DEBUG(printf("No linearly independent rows\n"););
       bestsol = NULL;
     } else {
       pluto_constraints_add(currcst, indcst);
@@ -773,24 +778,24 @@ int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
         pluto_constraints_add(currcst, obj_sum_cst);
         pluto_constraints_free(obj_sum_cst);
       }
-      IF_DEBUG(printf("[pluto] (Band %d) Solving for hyperplane #%d\n",
-                      band_depth + 1, num_sols_found + 1));
+      PLUTO_DEBUG(printf("[pluto] (Band %d) Solving for hyperplane #%d\n",
+                         band_depth + 1, num_sols_found + 1));
       bestsol = pluto_prog_constraints_lexmin(currcst, prog);
     }
     pluto_constraints_free(indcst);
 
     if (bestsol != NULL) {
-      IF_DEBUG(fprintf(
+      PLUTO_DEBUG(fprintf(
           stdout, "[pluto] find_permutable_hyperplanes: found a hyperplane\n"));
       num_sols_found++;
 
       pluto_add_hyperplane_from_ilp_solution(bestsol, prog);
 
       free(bestsol);
-      IF_DEBUG(
+      PLUTO_DEBUG(
           pluto_transformation_print_level(prog, prog->num_hyperplanes - 1););
     } else {
-      IF_DEBUG(fprintf(
+      PLUTO_DEBUG(fprintf(
           stdout,
           "[pluto] find_permutable_hyperplanes: No hyperplane found\n"));
     }
@@ -1128,8 +1133,8 @@ static void normalize_domains(PlutoProg *prog) {
       }
     }
     pluto_constraints_simplify(param_context);
-    IF_DEBUG(printf("[pluto] parameter context from domains\n"););
-    IF_DEBUG(pluto_constraints_compact_print(stdout, param_context););
+    PLUTO_DEBUG(printf("[pluto] parameter context from domains\n"););
+    PLUTO_DEBUG(pluto_constraints_compact_print(stdout, param_context););
 
     /* Add context to every dep polyhedron */
     for (i = 0; i < prog->ndeps; i++) {
@@ -1153,7 +1158,7 @@ static void normalize_domains(PlutoProg *prog) {
     }
     pluto_constraints_free(param_context);
   } else {
-    IF_DEBUG(printf("\tNo global context\n"));
+    PLUTO_DEBUG(printf("\tNo global context\n"));
   }
 
   /* Add padding dimensions to statement domains */
@@ -1204,8 +1209,8 @@ static void normalize_domains(PlutoProg *prog) {
 
       if (min < 0 && max <= 0) {
         neg[j - 2 * nvar] = true;
-        IF_DEBUG(printf("Dep %d has negative coeff's for parameter %s\n",
-                        dep->id, prog->params[j - 2 * nvar]));
+        PLUTO_DEBUG(printf("Dep %d has negative coeff's for parameter %s\n",
+                           dep->id, prog->params[j - 2 * nvar]));
       }
     }
 
@@ -1272,8 +1277,8 @@ find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
-  IF_DEBUG(printf("[pluto] find_cone_complement_hyperplane for band\n\t"););
-  IF_DEBUG(pluto_band_print(band););
+  PLUTO_DEBUG(printf("[pluto] find_cone_complement_hyperplane for band\n\t"););
+  PLUTO_DEBUG(pluto_band_print(band););
 
   // lambda_cst is the set of additional constraints added to find the cone
   // complement involving the conic combination multipliers.
@@ -1347,8 +1352,8 @@ find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
   pluto_constraints_add(con_start_cst, lambda_cst);
   pluto_constraints_free(lambda_cst);
 
-  IF_MORE_DEBUG(printf("Cone complement constraints\n"););
-  IF_MORE_DEBUG(pluto_constraints_pretty_print(stdout, con_start_cst););
+  PLUTO_DEBUG_MORE(printf("Cone complement constraints\n"););
+  PLUTO_DEBUG_MORE(pluto_constraints_pretty_print(stdout, con_start_cst););
 
   int64_t *bestsol =
       pluto_constraints_lexmin(con_start_cst, ALLOW_NEGATIVE_COEFF);
@@ -1358,7 +1363,7 @@ find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
     printf("[pluto] Cone complement hyperplane not found!\n");
     printf("[pluto] No tiled concurrent start possible.\n");
   } else {
-    IF_DEBUG(printf("[pluto] Tiled concurrent start possible.\n"););
+    PLUTO_DEBUG(printf("[pluto] Tiled concurrent start possible.\n"););
     for (unsigned j = 0; j < nstmts; j++) {
       Stmt *stmt = band->loop->stmts[j];
       cone_complement_hyps[j] =
@@ -1374,11 +1379,11 @@ find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
       cone_complement_hyps[j]->val[0][nvar + npar] =
           bestsol[npar + 1 + stmt->id * (nvar + 1) + nvar];
 
-      IF_DEBUG(printf("\tcone_complement(S%d) = ", stmt->id + 1););
-      IF_DEBUG(
+      PLUTO_DEBUG(printf("\tcone_complement(S%d) = ", stmt->id + 1););
+      PLUTO_DEBUG(
           pluto_affine_function_print(stdout, cone_complement_hyps[j]->val[0],
                                       nvar, (const char **)stmt->iterators););
-      IF_DEBUG(printf("\n"););
+      PLUTO_DEBUG(printf("\n"););
     }
     free(bestsol);
   }
@@ -1515,7 +1520,7 @@ int pluto_auto_transform(PlutoProg *prog) {
      * fusion structure) */
     num_ind_sols_found = pluto_get_max_ind_hyps(prog);
     printf("[pluto] Forced custom fusion structure from .fst/.precut\n");
-    IF_DEBUG(
+    PLUTO_DEBUG(
         fprintf(stdout, "%d ind solns in .precut file\n", num_ind_sols_found));
   } else {
     num_ind_sols_found = 0;
@@ -1533,11 +1538,11 @@ int pluto_auto_transform(PlutoProg *prog) {
       if (is_scc_stencil(i, prog)) {
         ddg->sccs[i].is_scc_stencil = true;
         ddg->sccs[i].has_parallel_hyperplane = true;
-        IF_DEBUG(printf("Scc %d has stencil dependence pattern\n", i););
+        PLUTO_DEBUG(printf("Scc %d has stencil dependence pattern\n", i););
       } else {
         ddg->sccs[i].is_scc_stencil = false;
         ddg->sccs[i].has_parallel_hyperplane = false;
-        IF_DEBUG(printf("Scc %d has no stencil dependence patterns\n", i););
+        PLUTO_DEBUG(printf("Scc %d has no stencil dependence patterns\n", i););
       }
     }
     prog->stencil_check_time += rtclock() - tstart;
@@ -1553,8 +1558,8 @@ int pluto_auto_transform(PlutoProg *prog) {
       cut_all_sccs(prog, ddg);
     }
     compute_scc_vertices(prog->ddg);
-    IF_DEBUG(printf("[Pluto] Initial DDG\n"););
-    IF_DEBUG(pluto_matrix_print(stdout, prog->ddg->adj););
+    PLUTO_DEBUG(printf("[Pluto] Initial DDG\n"););
+    PLUTO_DEBUG(pluto_matrix_print(stdout, prog->ddg->adj););
     if (!options->silent) {
       printf("[Pluto] Building fusion conflict graph\n");
     }
@@ -1583,7 +1588,7 @@ int pluto_auto_transform(PlutoProg *prog) {
     }
 
     PlutoConstraints *permutecst = get_permutability_constraints(prog);
-    IF_DEBUG(pluto_constraints_cplex_print(stdout, permutecst););
+    PLUTO_DEBUG(pluto_constraints_cplex_print(stdout, permutecst););
 
     /* The current_colour parameter has to be 1. This is to indicate that
      * colouring has to start from the first level. Internally this is also used
@@ -1594,8 +1599,8 @@ int pluto_auto_transform(PlutoProg *prog) {
     fcg->num_coloured_vertices = 0;
     fcg->to_be_rebuilt = false;
 
-    IF_DEBUG(printf("[pluto] Fusion Conflict graph\n"););
-    IF_DEBUG(pluto_matrix_print(stdout, fcg->adj););
+    PLUTO_DEBUG(printf("[pluto] Fusion Conflict graph\n"););
+    PLUTO_DEBUG(pluto_matrix_print(stdout, fcg->adj););
 
     prog->total_coloured_stmts = (int *)malloc(nvar * sizeof(int));
     prog->scaled_dims = (int *)malloc(nvar * sizeof(int));
@@ -1671,11 +1676,11 @@ int pluto_auto_transform(PlutoProg *prog) {
       nsols = find_permutable_hyperplanes(prog, hyp_search_mode, num_sols_left,
                                           depth);
 
-      IF_DEBUG(fprintf(stdout,
-                       "[pluto] pluto_auto_transform: band level %d; "
-                       "%d hyperplane(s) found\n",
-                       depth, nsols));
-      IF_DEBUG2(pluto_transformations_pretty_print(prog));
+      PLUTO_DEBUG(fprintf(stdout,
+                          "[pluto] pluto_auto_transform: band level %d; "
+                          "%d hyperplane(s) found\n",
+                          depth, nsols));
+      PLUTO_DEBUG_MORE(pluto_transformations_pretty_print(prog));
 
       num_ind_sols_found = pluto_get_max_ind_hyps(prog);
 
@@ -1715,7 +1720,7 @@ int pluto_auto_transform(PlutoProg *prog) {
           /* Only one SCC or multiple SCCs with no unsatisfied inter-SCC
            * deps, and no solutions found  */
           if (hyp_search_mode == EAGER) {
-            IF_DEBUG(printf("[pluto] Switching to LAZY mode\n"););
+            PLUTO_DEBUG(printf("[pluto] Switching to LAZY mode\n"););
             hyp_search_mode = LAZY;
           } else if (!deps_satisfaction_check(prog)) {
             assert(hyp_search_mode == LAZY);
@@ -1790,7 +1795,7 @@ int pluto_auto_transform(PlutoProg *prog) {
   free(orig_hyp_types);
   free(orig_hProps);
 
-  IF_DEBUG(printf("[pluto] pluto_auto_transform: successful, done\n"););
+  PLUTO_DEBUG(printf("[pluto] pluto_auto_transform: successful, done\n"););
 
   return 0;
 }
@@ -1839,7 +1844,7 @@ void ddg_update(Graph *g, PlutoProg *prog) {
   Dep *dep;
   PlutoContext *context = prog->context;
 
-  IF_DEBUG(printf("[pluto] updating DDG\n"););
+  PLUTO_DEBUG(printf("[pluto] updating DDG\n"););
 
   for (i = 0; i < g->nVertices; i++)
     for (j = 0; j < g->nVertices; j++)
@@ -1917,7 +1922,7 @@ void ddg_compute_cc(PlutoProg *prog) {
   int time = 0;
   PlutoContext *context = prog->context;
 
-  IF_DEBUG(printf("[pluto] ddg_compute_cc\n"););
+  PLUTO_DEBUG(printf("[pluto] ddg_compute_cc\n"););
   Graph *g = prog->ddg;
   /* Make the graph undirected. */
   Graph *gU = get_undirected_graph(g);
@@ -1949,7 +1954,7 @@ void ddg_compute_scc(PlutoProg *prog) {
 
   PlutoContext *context = prog->context;
 
-  IF_DEBUG(printf("[pluto] ddg_compute_scc\n"););
+  PLUTO_DEBUG(printf("[pluto] ddg_compute_scc\n"););
 
   Graph *g = prog->ddg;
 
@@ -2082,7 +2087,7 @@ bool pluto_are_stmts_fused(Stmt **stmts, int nstmts, const PlutoProg *prog) {
 static bool pluto_diamond_tile(PlutoProg *prog) {
   PlutoContext *context = prog->context;
 
-  IF_DEBUG(printf("[pluto] pluto_diamond_tile\n"));
+  PLUTO_DEBUG(printf("[pluto] pluto_diamond_tile\n"));
 
   bool conc_start_enabled = false;
 
@@ -2154,8 +2159,8 @@ static bool pluto_diamond_tile(PlutoProg *prog) {
         break;
     }
     if (s == band->loop->nstmts) {
-      IF_DEBUG(printf("[pluto] Concurrent start face is normal to all "
-                      "hyperplanes in the band\n"););
+      PLUTO_DEBUG(printf("[pluto] Concurrent start face is normal to all "
+                         "hyperplanes in the band\n"););
       pluto_matrix_free(conc_start_faces);
       continue;
     }
@@ -2190,10 +2195,10 @@ static bool pluto_diamond_tile(PlutoProg *prog) {
      * was found, store the replaced hyperplane so that it can be
      * put back for the right intra-tile order */
     if (conc_start_enabled_band) {
-      IF_DEBUG(
+      PLUTO_DEBUG(
           printf("[pluto] Transformations before concurrent start enable\n"));
-      IF_DEBUG(pluto_transformations_pretty_print(prog););
-      IF_DEBUG(pluto_print_hyperplane_properties(prog););
+      PLUTO_DEBUG(pluto_transformations_pretty_print(prog););
+      PLUTO_DEBUG(pluto_print_hyperplane_properties(prog););
       for (i = 0; i < band->loop->nstmts; i++) {
         Stmt *stmt = band->loop->stmts[i];
         /* Since we do concurrent start only once */
@@ -2220,8 +2225,9 @@ static bool pluto_diamond_tile(PlutoProg *prog) {
   if (conc_start_enabled) {
     pluto_dep_satisfaction_reset(prog);
     PLUTO_MESSAGE(printf("[pluto] Concurrent start hyperplanes found\n"););
-    IF_DEBUG(printf("[pluto] Transformations after concurrent start enable\n"));
-    IF_DEBUG(pluto_transformations_pretty_print(prog););
+    PLUTO_DEBUG(
+        printf("[pluto] Transformations after concurrent start enable\n"));
+    PLUTO_DEBUG(pluto_transformations_pretty_print(prog););
   }
 
   return conc_start_enabled;

@@ -1492,7 +1492,7 @@ static Dep **deps_read(osl_dependence_p candlDeps, PlutoProg *prog) {
 
   candl_dep = candlDeps;
 
-  IF_DEBUG(candl_dependence_pprint(stdout, candl_dep));
+  PLUTO_DEBUG(candl_dependence_pprint(stdout, candl_dep));
 
   /* Dependence polyhedra information */
   for (i = 0; i < ndeps; i++) {

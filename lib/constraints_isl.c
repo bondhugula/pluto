@@ -321,9 +321,9 @@ int64_t *pluto_constraints_lexmin_isl(const PlutoConstraints *cst, int negvar) {
   isl_set *domain, *all_positive_set, *lexmin;
   PlutoContext *context = cst->context;
 
-  IF_DEBUG(printf("[pluto] pluto_constraints_lexmin_isl (%d variables, %d "
-                  "constraints)\n",
-                  cst->ncols - 1, cst->nrows););
+  PLUTO_DEBUG(printf("[pluto] pluto_constraints_lexmin_isl (%d variables, %d "
+                     "constraints)\n",
+                     cst->ncols - 1, cst->nrows););
 
   ctx = isl_ctx_alloc();
   bset = isl_basic_set_from_pluto_constraints(ctx, cst);

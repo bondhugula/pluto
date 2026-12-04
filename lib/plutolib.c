@@ -402,8 +402,8 @@ __isl_give isl_union_map *pluto_transform(__isl_take isl_union_set *domains,
   PlutoProg *prog = pluto_prog_from_isl_domains_dependences(
       domains, dependences, reads, writes, context);
 
-  IF_MORE_DEBUG(printf("Extracted PlutoProg\n"));
-  IF_MORE_DEBUG(pluto_prog_print(stdout, prog));
+  PLUTO_DEBUG_MORE(printf("Extracted PlutoProg\n"));
+  PLUTO_DEBUG_MORE(pluto_prog_print(stdout, prog));
 
   int retval = pluto_schedule_prog(prog);
 
@@ -469,8 +469,9 @@ static Remapping *pluto_get_remapping(PlutoProg *prog) {
   for (int i = 0; i < prog->nstmts; i++) {
     remapping->stmt_inv_matrices[i] =
         pluto_stmt_get_remapping(prog->stmts[i], &remapping->stmt_divs[i]);
-    IF_DEBUG(printf("[libpluto] Statement %d Id- %d\n", i, prog->stmts[i]->id));
-    IF_DEBUG(pluto_matrix_print(stdout, remapping->stmt_inv_matrices[i]));
+    PLUTO_DEBUG(
+        printf("[libpluto] Statement %d Id- %d\n", i, prog->stmts[i]->id));
+    PLUTO_DEBUG(pluto_matrix_print(stdout, remapping->stmt_inv_matrices[i]));
   }
   return remapping;
 }
@@ -482,8 +483,8 @@ pluto_schedule_and_get_remapping(__isl_take isl_union_set *domains,
   PlutoProg *prog = pluto_prog_from_isl_domains_dependences(
       domains, dependences, NULL, NULL, context);
 
-  IF_MORE_DEBUG(printf("Extracted PlutoProg\n"));
-  IF_DEBUG(pluto_prog_print(stdout, prog););
+  PLUTO_DEBUG_MORE(printf("Extracted PlutoProg\n"));
+  PLUTO_DEBUG(pluto_prog_print(stdout, prog););
 
   if (pluto_schedule_prog(prog)) {
     /* Failure */
@@ -520,8 +521,8 @@ static __isl_give isl_union_map *pluto_parallel_schedule_with_remapping(
   PlutoProg *prog = pluto_prog_from_isl_domains_dependences(
       domains, dependences, NULL, NULL, context);
 
-  IF_MORE_DEBUG(printf("Extracted PlutoProg\n"));
-  IF_DEBUG(pluto_prog_print(stdout, prog));
+  PLUTO_DEBUG_MORE(printf("Extracted PlutoProg\n"));
+  PLUTO_DEBUG(pluto_prog_print(stdout, prog));
 
   if (pluto_schedule_prog(prog)) {
     /* Failure */

@@ -635,7 +635,7 @@ warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n"
       irroption = osl_irregular_sprint(irreg_ext);
     osl_irregular_free(irreg_ext);
   }
-  IF_MORE_DEBUG(pluto_prog_print(stdout, prog));
+  PLUTO_DEBUG_MORE(pluto_prog_print(stdout, prog));
 
   int dim_sum = 0;
   for (unsigned i = 0; i < prog->nstmts; i++) {

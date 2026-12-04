@@ -134,7 +134,7 @@ static void mark_parallel_sccs(int *colour, PlutoProg *prog) {
   PlutoMatrix *obj = construct_cplex_objective(boundcst, prog);
 
   for (int i = 0; i < num_sccs; i++) {
-    IF_DEBUG(printf("[pluto] Checking parallelism for SCC %d\n", i););
+    PLUTO_DEBUG(printf("[pluto] Checking parallelism for SCC %d\n", i););
     double *sol = NULL;
     PlutoConstraints *permutecst = get_scc_permutability_constraints(i, prog);
     PlutoConstraints *indcst = dfp_get_scc_ortho_constraints(colour, i, prog);
@@ -151,7 +151,7 @@ static void mark_parallel_sccs(int *colour, PlutoProg *prog) {
       /* If sol is null, test again with a precise satisfaction check */
       if (sol == NULL) {
         pluto_compute_dep_satisfaction_precise(prog);
-        IF_DEBUG(pluto_transformations_pretty_print(prog););
+        PLUTO_DEBUG(pluto_transformations_pretty_print(prog););
         ddg_update(prog->ddg, prog);
         ddg_compute_scc(prog);
         assert(num_sccs == prog->ddg->num_sccs);
@@ -170,7 +170,7 @@ static void mark_parallel_sccs(int *colour, PlutoProg *prog) {
       assert(sol != NULL);
       if (is_lp_solution_parallel(sol, prog->npar)) {
         prog->ddg->sccs[i].is_parallel = 1;
-        IF_DEBUG(printf("SCC %d is parallel \n", i););
+        PLUTO_DEBUG(printf("SCC %d is parallel \n", i););
       } else {
         prog->ddg->sccs[i].is_parallel = 0;
       }
@@ -261,7 +261,7 @@ static void fcg_add_pairwise_edges(Graph *fcg, int v1, int v2, PlutoProg *prog,
       if (dep->cst == NULL) {
         compute_pairwise_permutability(dep, prog);
       }
-      IF_DEBUG(printf("Adding Constraints for dependence %d\n", i););
+      PLUTO_DEBUG(printf("Adding Constraints for dependence %d\n", i););
       pluto_constraints_add(conflictcst, dep->cst);
     }
   }
@@ -340,10 +340,11 @@ static void fcg_add_pairwise_edges(Graph *fcg, int v1, int v2, PlutoProg *prog,
       /* If no solutions, then dimensions are not fusable.
        * Add an edge in the conflict graph. */
       if (sol == NULL) {
-        IF_DEBUG(printf("Unable to fuse dimension %d of statement %d", i, v1););
-        IF_DEBUG(printf("with dimension %d of statement %d \n", j, v2););
-        IF_DEBUG(printf(" Adding edge %d to %d in fcg\n", fcg_offset1 + i,
-                        fcg_offset2 + j););
+        PLUTO_DEBUG(
+            printf("Unable to fuse dimension %d of statement %d", i, v1););
+        PLUTO_DEBUG(printf("with dimension %d of statement %d \n", j, v2););
+        PLUTO_DEBUG(printf(" Adding edge %d to %d in fcg\n", fcg_offset1 + i,
+                           fcg_offset2 + j););
         fcg->adj->val[fcg_offset1 + i][fcg_offset2 + j] = 1;
       } else {
         if (check_parallel && !is_lp_solution_parallel(sol, npar)) {
@@ -378,8 +379,9 @@ get_inter_scc_dep_constraints(int scc1, int scc2, PlutoProg *prog,
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
-  IF_DEBUG2(printf("Computing inter-scc dep constraints for SCCs %d and %d\n",
-                   scc1, scc2););
+  PLUTO_DEBUG_MORE(
+      printf("Computing inter-scc dep constraints for SCCs %d and %d\n", scc1,
+             scc2););
   for (int i = 0; i < ndeps; i++) {
     Dep *dep = deps[i];
     if (options->rar == 0 && IS_RAR(dep->type)) {
@@ -535,17 +537,18 @@ static void fcg_scc_cluster_add_inter_scc_edges(Graph *fcg, int *colour,
           /* If no solutions, then dimensions are not fusable.
            * Hence add an edge in the conflict graph. */
           if (sol == NULL) {
-            IF_DEBUG(printf("Unable to fuse dim %d of scc %d", dim1, scc1););
-            IF_DEBUG(printf(" with dim %d of scc %d \n", dim2, scc2););
-            IF_DEBUG(printf(" Adding edge %d to %d in fcg\n",
-                            scc1_fcg_offset + dim1, scc2_fcg_offset + dim2););
+            PLUTO_DEBUG(printf("Unable to fuse dim %d of scc %d", dim1, scc1););
+            PLUTO_DEBUG(printf(" with dim %d of scc %d \n", dim2, scc2););
+            PLUTO_DEBUG(printf(" Adding edge %d to %d in fcg\n",
+                               scc1_fcg_offset + dim1,
+                               scc2_fcg_offset + dim2););
             fcg->adj->val[scc1_fcg_offset + dim1][scc2_fcg_offset + dim2] = 1;
           } else {
             if (options->lpcolour) {
               dep_dist_mat
                   ->val[scc1_fcg_offset + dim1][scc2_fcg_offset + dim2] =
                   get_dep_dist_from_pluto_sol(sol, npar);
-              IF_DEBUG(
+              PLUTO_DEBUG(
                   printf(
                       "Dependence distance between dims %d and %d\n of SCCs %d "
                       "and %d: %ld\n",
@@ -554,9 +557,9 @@ static void fcg_scc_cluster_add_inter_scc_edges(Graph *fcg, int *colour,
                                        [scc2_fcg_offset + dim2]););
             }
             if (check_parallel && !is_lp_solution_parallel(sol, npar)) {
-              IF_DEBUG(printf("Adding Parallelism preventing edge"););
-              IF_DEBUG(printf("%d to %d in fcg \n", scc1_fcg_offset + dim1,
-                              scc2_fcg_offset + dim2););
+              PLUTO_DEBUG(printf("Adding Parallelism preventing edge"););
+              PLUTO_DEBUG(printf("%d to %d in fcg \n", scc1_fcg_offset + dim1,
+                                 scc2_fcg_offset + dim2););
               par_preventing_adj_mat
                   ->val[scc1_fcg_offset + dim1][scc2_fcg_offset + dim2] = 1;
             }
@@ -613,7 +616,7 @@ static void compute_intra_stmt_deps(PlutoProg *prog) {
     int dest_stmt = dep->dest;
     if (src_stmt == dest_stmt) {
       Stmt *stmt = stmts[src_stmt];
-      IF_DEBUG(printf("Computing intra stmt deps stmt: %d\n", src_stmt););
+      PLUTO_DEBUG(printf("Computing intra stmt deps stmt: %d\n", src_stmt););
       if (dep->cst == NULL) {
         compute_pairwise_permutability(dep, prog);
       }
@@ -642,7 +645,7 @@ static PlutoConstraints *compute_intra_scc_dep_cst(int scc_id,
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
-  IF_DEBUG2(
+  PLUTO_DEBUG_MORE(
       printf("Computing intra-scc dep constraints for Scc: %d\n", scc_id););
   for (int i = 0; i < ndeps; i++) {
     Dep *dep = deps[i];
@@ -716,8 +719,8 @@ static void add_permute_preventing_edges(Graph *fcg, int *colour,
           colour[fcg_stmt_offset + j] != current_colour) {
         continue;
       }
-      IF_DEBUG(printf("Checking permutability of dimension %d", j););
-      IF_DEBUG(printf(" of statement %d \n", i););
+      PLUTO_DEBUG(printf("Checking permutability of dimension %d", j););
+      PLUTO_DEBUG(printf(" of statement %d \n", i););
       /* Not an equality constraint. Set the lower bound to 1. */
       coeff_bounds->is_eq[nrows + stmt_offset + j] = 0;
       coeff_bounds->val[nrows + stmt_offset + j][CST_WIDTH - 1] = -1;
@@ -730,7 +733,7 @@ static void add_permute_preventing_edges(Graph *fcg, int *colour,
       /* If the constraints are infeasible then add a self edge in the FCG */
 
       if (sol == NULL) {
-        IF_DEBUG(printf("Dimension %d of stmt %d is not permutable", j, i););
+        PLUTO_DEBUG(printf("Dimension %d of stmt %d is not permutable", j, i););
         fcg->adj->val[fcg_stmt_offset + j][fcg_stmt_offset + j] = 1;
       } else {
         free(sol);
@@ -784,9 +787,10 @@ static void fcg_scc_cluster_add_permute_preventing_edges(
          * fcg is not coloured or has the current colour */
         if (colour[fcg_scc_offset + j] == 0 ||
             colour[fcg_scc_offset + j] == current_colour) {
-          IF_DEBUG(printf("[Permute_preventing_edges]: Checking permutability "
-                          "of dimension %d of Scc %d \n",
-                          j, i););
+          PLUTO_DEBUG(
+              printf("[Permute_preventing_edges]: Checking permutability "
+                     "of dimension %d of Scc %d \n",
+                     j, i););
           /* Set the lower bounds of the jth coefficient for all the statements
            * in scc i to 1. */
           for (int k = 0; k < sccs[i].size; k++) {
@@ -807,7 +811,7 @@ static void fcg_scc_cluster_add_permute_preventing_edges(
           /* If the constraints are infeasible then add a self edge in the FCG
            */
           if (sol == NULL) {
-            IF_DEBUG(
+            PLUTO_DEBUG(
                 printf("Dimension %d of scc %d is not permutable\n", j, i););
             fcg->adj->val[fcg_scc_offset + j][fcg_scc_offset + j] = 1;
           } else {
@@ -818,10 +822,12 @@ static void fcg_scc_cluster_add_permute_preventing_edges(
 
               } else {
                 sccs[i].is_parallel = 1;
-                IF_DEBUG(printf("Dimension %d of Scc %d is parallel\n", j, i););
+                PLUTO_DEBUG(
+                    printf("Dimension %d of Scc %d is parallel\n", j, i););
               }
             }
-            IF_DEBUG(printf("Dimension %d of scc %d is permutable\n", j, i););
+            PLUTO_DEBUG(
+                printf("Dimension %d of scc %d is permutable\n", j, i););
             free(sol);
           }
           /* reset the coeff bound of this dimension for all statements in the
@@ -873,7 +879,7 @@ static void update_scc_cluster_fcg_between_sccs(Graph *fcg, int scc1, int scc2,
     }
   } else {
     /* Update fcg only between scc1 and scc2 */
-    IF_DEBUG(printf("Updating FCG between SCCs%d and %d\n", scc1, scc2););
+    PLUTO_DEBUG(printf("Updating FCG between SCCs%d and %d\n", scc1, scc2););
     for (int i = 0; i < scc2; i++) {
       int scc1_fcg_offset = sccs[i].fcg_scc_offset;
       for (int dim1 = 0; dim1 < sccs[i].max_dim; dim1++) {
@@ -942,7 +948,7 @@ static void update_fcg_between_sccs(Graph *fcg, int scc1, int scc2,
       }
     }
   } else {
-    IF_DEBUG(printf("Updating FCG between SCCs%d and %d\n", scc1, scc2););
+    PLUTO_DEBUG(printf("Updating FCG between SCCs%d and %d\n", scc1, scc2););
     for (int i = 0; i < nstmts; i++) {
       for (int j = 0; j < nstmts; j++) {
         if ((stmts[i]->scc_id >= scc2 && stmts[j]->scc_id < scc2) ||
@@ -1056,7 +1062,7 @@ static void add_must_distribute_edges(Graph *fcg, PlutoProg *prog) {
       unsigned scc2 = stmts[j]->scc_id;
       if (!are_sccs_fused(prog, scc1, scc2))
         continue;
-      IF_DEBUG(
+      PLUTO_DEBUG(
           printf("Adding must distribute edges between statements %d and %d\n",
                  i, j););
       unsigned stmt_offset1 = prog->ddg->vertices[i].fcg_stmt_offset;
@@ -1158,7 +1164,7 @@ Graph *build_fusion_conflict_graph(PlutoProg *prog, int *colour, int num_nodes,
     /* The LP solutions are found and the parallel SCCs are marked.
      * However, marking is used only in the parallel case of typed fuse. */
     mark_parallel_sccs(colour, prog);
-    IF_DEBUG(print_parallel_sccs(prog->ddg););
+    PLUTO_DEBUG(print_parallel_sccs(prog->ddg););
   }
 
   if (options->scc_cluster) {
@@ -1216,16 +1222,17 @@ Graph *build_fusion_conflict_graph(PlutoProg *prog, int *colour, int num_nodes,
   }
   prog->fcg_const_time += rtclock() - t_start;
 
-  IF_DEBUG(printf("FCG \n"););
-  IF_DEBUG(pluto_matrix_print(stdout, fcg->adj));
+  PLUTO_DEBUG(printf("FCG \n"););
+  PLUTO_DEBUG(pluto_matrix_print(stdout, fcg->adj));
   if (options->fuse == kTypedFuse && options->debug) {
     printf("Parallelism preventing edges\n");
     pluto_matrix_print(stdout, par_preventing_adj_mat);
   }
 
-  IF_DEBUG(printf("[Pluto] Build FCG: Total number of LP calls in building the "
-                  "FCG: %ld\n",
-                  prog->num_lp_calls););
+  PLUTO_DEBUG(
+      printf("[Pluto] Build FCG: Total number of LP calls in building the "
+             "FCG: %ld\n",
+             prog->num_lp_calls););
   return fcg;
 }
 
@@ -1370,7 +1377,7 @@ static void cut_around_scc(int scc_id, PlutoProg *prog) {
       continue;
 
     if ((j < scc_id) && ddg_sccs_direct_connected(ddg, prog, j, scc_id)) {
-      IF_DEBUG(
+      PLUTO_DEBUG(
           printf("[colour SCC]: Cutting between scc %d and %d\n", j, scc_id););
       if (options->fuse == kNoFuse) {
         cut_all_sccs(prog, ddg);
@@ -1380,8 +1387,8 @@ static void cut_around_scc(int scc_id, PlutoProg *prog) {
         /* You need to cut from a successor node as well */
         for (j = scc_id + 1; j < ddg->num_sccs; j++) {
           if (ddg_sccs_direct_connected(ddg, prog, scc_id, j)) {
-            IF_DEBUG(printf("[colour SCC]: Cutting between scc %d and %d\n",
-                            scc_id, j););
+            PLUTO_DEBUG(printf("[colour SCC]: Cutting between scc %d and %d\n",
+                               scc_id, j););
             cut_between_sccs(prog, ddg, scc_id, j);
             break;
           }
@@ -1389,7 +1396,7 @@ static void cut_around_scc(int scc_id, PlutoProg *prog) {
         break;
       }
     } else if (ddg_sccs_direct_connected(ddg, prog, scc_id, j)) {
-      IF_DEBUG(
+      PLUTO_DEBUG(
           printf("[colour SCC]: Cutting between scc %d and %d\n", scc_id, j););
 
       if (options->fuse == kNoFuse) {
@@ -1424,9 +1431,9 @@ static bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
     if (prog->coloured_dims > sccs[scc_id].max_dim) {
       return true;
     }
-    IF_DEBUG(printf("[colour SCC]: All Dimensions of statement %d in SCC %d "
-                    "have been coloured\n",
-                    sccs[scc_id].vertices[stmt_pos], scc_id););
+    PLUTO_DEBUG(printf("[colour SCC]: All Dimensions of statement %d in SCC %d "
+                       "have been coloured\n",
+                       sccs[scc_id].vertices[stmt_pos], scc_id););
     /* Cut if the SCCs are not already distributed and you cannot colour
      * further. For each SCC that is greater than the current SCC, if there is
      * a dep edge between these SCCs, then cut between these SCCs. The cut has
@@ -1436,8 +1443,8 @@ static bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
       for (int j = 0; j < ddg->num_sccs; j++) {
         if (scc_id != j) {
           if ((j < scc_id) && ddg_sccs_direct_connected(ddg, prog, j, scc_id)) {
-            IF_DEBUG(printf("[colour SCC]: Cutting between scc %d and %d\n", j,
-                            scc_id););
+            PLUTO_DEBUG(printf("[colour SCC]: Cutting between scc %d and %d\n",
+                               j, scc_id););
             if (options->fuse == kNoFuse) {
               cut_all_sccs(prog, ddg);
             } else {
@@ -1445,7 +1452,7 @@ static bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
               /* You need to cut from a successor node as well */
               for (int k = scc_id + 1; k < ddg->num_sccs; k++) {
                 if (ddg_sccs_direct_connected(ddg, prog, scc_id, k)) {
-                  IF_DEBUG(
+                  PLUTO_DEBUG(
                       printf("[colour SCC]: Cutting between scc %d and %d\n",
                              scc_id, k););
                   cut_all_sccs(prog, ddg);
@@ -1455,8 +1462,8 @@ static bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
               break;
             }
           } else if (ddg_sccs_direct_connected(ddg, prog, scc_id, j)) {
-            IF_DEBUG(printf("[colour SCC]: Cutting between scc %d and %d\n",
-                            scc_id, j););
+            PLUTO_DEBUG(printf("[colour SCC]: Cutting between scc %d and %d\n",
+                               scc_id, j););
 
             if (options->fuse == kNoFuse) {
               cut_all_sccs(prog, ddg);
@@ -1481,13 +1488,14 @@ static bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
     int j =
         get_next_min_vertex(fcg_offset, stmt_id, list, num_discarded, pv, prog);
     if (options->scc_cluster) {
-      IF_DEBUG(printf("[Colour SCC] Trying Colouring dimension %d of scc %d "
-                      "with colour %d\n",
-                      j, scc_id, c););
+      PLUTO_DEBUG(printf("[Colour SCC] Trying Colouring dimension %d of scc %d "
+                         "with colour %d\n",
+                         j, scc_id, c););
     } else {
-      IF_DEBUG(printf("[Colour SCC] Trying Colouring dimension %d of statement "
-                      "%d with colour %d\n",
-                      j, stmt_id, c););
+      PLUTO_DEBUG(
+          printf("[Colour SCC] Trying Colouring dimension %d of statement "
+                 "%d with colour %d\n",
+                 j, stmt_id, c););
     }
 
     int v = fcg_offset + j;
@@ -1497,9 +1505,9 @@ static bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
      * undoing the existing colour and then redoing it in the next step once
      * the FCG is rebuilt. */
     if (colour[v] > 0 && colour[v] != c) {
-      IF_DEBUG(printf("[Colour SCC]Dimension %d of statement %d already "
-                      "coloured with colour %d\n",
-                      j, stmt_id, colour[v]););
+      PLUTO_DEBUG(printf("[Colour SCC]Dimension %d of statement %d already "
+                         "coloured with colour %d\n",
+                         j, stmt_id, colour[v]););
       list[num_discarded] = v;
       num_discarded++;
       continue;
@@ -1526,14 +1534,15 @@ static bool colour_scc(int scc_id, int *colour, int c, int stmt_pos, int pv,
       /* If this is a valid colour, then try colouring the next vertex in the
        * SCC */
       if (colour_scc(scc_id, colour, c, stmt_pos + 1, v, prog)) {
-        IF_DEBUG(printf("[Colour SCC] Colouring dimension %d", j););
-        IF_DEBUG(printf("of statement %d with colour %d\n", stmt_id, c););
+        PLUTO_DEBUG(printf("[Colour SCC] Colouring dimension %d", j););
+        PLUTO_DEBUG(printf("of statement %d with colour %d\n", stmt_id, c););
         return true;
       } else {
         list[num_discarded] = v;
         num_discarded++;
-        IF_DEBUG(printf("[Colour SCC] Unable to colour dimension %d of", j););
-        IF_DEBUG(printf("statement %d with colour %d\n", stmt_id, c););
+        PLUTO_DEBUG(
+            printf("[Colour SCC] Unable to colour dimension %d of", j););
+        PLUTO_DEBUG(printf("statement %d with colour %d\n", stmt_id, c););
         /* Undo the colouring. Try the next vertex. */
         colour[v] = 0;
       }
@@ -1615,7 +1624,7 @@ static int *get_convex_parallel_successors(int scc_id, PlutoProg *prog,
   int par_successors = 0;
   int num;
   int *convex_successors = get_convex_successors(scc_id, prog, &num);
-  IF_DEBUG(printf("Num Convex successors for Scc %d : %d \n", scc_id, num););
+  PLUTO_DEBUG(printf("Num Convex successors for Scc %d : %d \n", scc_id, num););
 
   for (int i = 0; i < num; i++) {
     if (!sccs[convex_successors[i]].is_parallel)
@@ -1626,8 +1635,8 @@ static int *get_convex_parallel_successors(int scc_id, PlutoProg *prog,
     }
     convex_par_successors[par_successors++] = convex_successors[i];
   }
-  IF_DEBUG(printf("Num parallel convex successors for Scc %d : %d \n", scc_id,
-                  par_successors););
+  PLUTO_DEBUG(printf("Num parallel convex successors for Scc %d : %d \n",
+                     scc_id, par_successors););
   free(convex_successors);
   *num_convex_par_successors = par_successors;
   return convex_par_successors;
@@ -1739,8 +1748,8 @@ static void colour_convex_successors(int k, int *convex_successors,
       if (!colourable_successor)
         continue;
 
-      IF_DEBUG(printf("[pluto] Colouring dimension %d of Scc", j););
-      IF_DEBUG(printf("%d with colour %d\n", scc_id, current_colour););
+      PLUTO_DEBUG(printf("[pluto] Colouring dimension %d of Scc", j););
+      PLUTO_DEBUG(printf("%d with colour %d\n", scc_id, current_colour););
       colour[v] = current_colour;
       sccs[scc_id].is_scc_coloured = true;
       sccs[scc_id].has_parallel_hyperplane = true;
@@ -1801,8 +1810,8 @@ static bool colour_scc_cluster_greedy(int scc_id, int *colour,
         colour[v + i] = current_colour;
         sccs[scc_id].is_scc_coloured = true;
         sccs[scc_id].has_parallel_hyperplane = true;
-        IF_DEBUG(printf("Dimension %d of SCC %d ", i, scc_id););
-        IF_DEBUG(printf("coloured with colour %d\n", current_colour););
+        PLUTO_DEBUG(printf("Dimension %d of SCC %d ", i, scc_id););
+        PLUTO_DEBUG(printf("coloured with colour %d\n", current_colour););
         free(parallel_dims);
         return true;
       }
@@ -1834,8 +1843,8 @@ static bool colour_scc_cluster_greedy(int scc_id, int *colour,
         colour[v + i] = current_colour;
         sccs[scc_id].is_scc_coloured = true;
         sccs[scc_id].has_parallel_hyperplane = true;
-        IF_DEBUG(printf("Dimension %d of SCC %d ", i, scc_id););
-        IF_DEBUG(printf("coloured with colour %d\n", current_colour););
+        PLUTO_DEBUG(printf("Dimension %d of SCC %d ", i, scc_id););
+        PLUTO_DEBUG(printf("coloured with colour %d\n", current_colour););
         free(parallel_dims);
         free(convex_successors);
         return true;
@@ -1845,8 +1854,8 @@ static bool colour_scc_cluster_greedy(int scc_id, int *colour,
   colour[v + colouring_dim] = current_colour;
   sccs[scc_id].is_scc_coloured = true;
   sccs[scc_id].has_parallel_hyperplane = true;
-  IF_DEBUG(printf("Dimension %d of SCC %d ", colouring_dim, scc_id););
-  IF_DEBUG(printf("coloured with colour %d\n", current_colour););
+  PLUTO_DEBUG(printf("Dimension %d of SCC %d ", colouring_dim, scc_id););
+  PLUTO_DEBUG(printf("coloured with colour %d\n", current_colour););
 
   colour_convex_successors(v + colouring_dim, convex_successors,
                            num_convex_successors, colour, current_colour, prog);
@@ -1898,7 +1907,7 @@ static bool *get_colourable_dims(int scc_id, PlutoProg *prog, int *colour,
   int scc_offset = prog->ddg->sccs[scc_id].fcg_scc_offset;
   bool *colourable_dims = (bool *)malloc(max_dim * sizeof(bool));
   bzero(colourable_dims, max_dim * sizeof(bool));
-  IF_DEBUG(printf("Num vertices discarded till now %d\n", num_discarded););
+  PLUTO_DEBUG(printf("Num vertices discarded till now %d\n", num_discarded););
 
   for (int i = 0; i < max_dim; i++) {
     int v = scc_offset + i;
@@ -1995,7 +2004,7 @@ static int get_next_min_vertex_scc_cluster(int scc_id, PlutoProg *prog,
     /* If there are no colourable dimensions, then the current scc cannot be
      * coloured */
     if (num_dims == 0) {
-      IF_DEBUG(printf("No colourable dims\n"););
+      PLUTO_DEBUG(printf("No colourable dims\n"););
       free(colourable_dims);
       return -1;
     }
@@ -2017,7 +2026,7 @@ static int get_next_min_vertex_scc_cluster(int scc_id, PlutoProg *prog,
       for (int i = 0; i < max_dim; i++) {
         if (colourable_dims[i]) {
           free(colourable_dims);
-          IF_DEBUG(
+          PLUTO_DEBUG(
               printf(
                   "No convex successors. Returning vertex %d for colouring\n",
                   i););
@@ -2027,8 +2036,8 @@ static int get_next_min_vertex_scc_cluster(int scc_id, PlutoProg *prog,
     }
 
     int min_scc_id = get_min_convex_successor(scc_id, prog);
-    IF_DEBUG(printf("Minimum convex successor for scc %d: %d\n", scc_id,
-                    min_scc_id););
+    PLUTO_DEBUG(printf("Minimum convex successor for scc %d: %d\n", scc_id,
+                       min_scc_id););
     /* There is at least one convex successor */
     assert(min_scc_id != -1);
     int succ_dims;
@@ -2054,8 +2063,9 @@ static int get_next_min_vertex_scc_cluster(int scc_id, PlutoProg *prog,
       for (int i = 0; i < max_dim; i++) {
         if (colourable_dims[i]) {
           free(colourable_dims);
-          IF_DEBUG(printf("No common dims. Returning vertex %d for colouring\n",
-                          i););
+          PLUTO_DEBUG(
+              printf("No common dims. Returning vertex %d for colouring\n",
+                     i););
           return scc_offset + i;
         }
       }
@@ -2071,7 +2081,7 @@ static int get_next_min_vertex_scc_cluster(int scc_id, PlutoProg *prog,
      * be coloured with this dimension */
     int dim = get_colouring_dim(common_dims, succ_scc_dim);
     free(common_dims);
-    IF_DEBUG(printf("Colouring dim of SCC %d: %d\n", min_scc_id, dim););
+    PLUTO_DEBUG(printf("Colouring dim of SCC %d: %d\n", min_scc_id, dim););
     int fcg_vertex = sccs[min_scc_id].fcg_scc_offset + dim;
     for (int i = 0; i < max_dim; i++) {
       if (colourable_dims[i] && !is_adjacent(fcg, scc_offset + i, fcg_vertex)) {
@@ -2085,7 +2095,7 @@ static int get_next_min_vertex_scc_cluster(int scc_id, PlutoProg *prog,
     for (int i = 0; i < max_dim; i++) {
       if (colourable_dims[i]) {
         free(colourable_dims);
-        IF_DEBUG(
+        PLUTO_DEBUG(
             printf("Any colourable dimension has a fusion preventing edge with "
                    "the successor. Returning vertex %d for colouring\n",
                    i););
@@ -2143,7 +2153,7 @@ static bool colour_scc_cluster(int scc_id, int *colour, int current_colour,
       /* Colouring might fail because of a parallelism preventing edge.
        * Hence cut between SCCs and try colouring again. */
       cut_from_predecessor(scc_id, prog);
-      IF_DEBUG(
+      PLUTO_DEBUG(
           printf("Updating FCG between SCCs %d and %d\n", scc_id, scc_id - 1););
       update_fcg_between_sccs(fcg, scc_id - 1, scc_id, prog);
 
@@ -2153,7 +2163,7 @@ static bool colour_scc_cluster(int scc_id, int *colour, int current_colour,
       }
       /* Colouring the cluster has failed due to a permute
        * or fusion preventing edge. Hence FCG has to be rebuilt. */
-      IF_DEBUG(printf("Unable to colour scc %d\n", scc_id););
+      PLUTO_DEBUG(printf("Unable to colour scc %d\n", scc_id););
       return false;
     }
   }
@@ -2166,7 +2176,7 @@ static bool colour_scc_cluster(int scc_id, int *colour, int current_colour,
   do {
     int v = get_next_min_vertex_scc_cluster(scc_id, prog, num_discarded,
                                             disc_list, colour, current_colour);
-    IF_DEBUG(printf("Trying vertex %d for colouring \n", v););
+    PLUTO_DEBUG(printf("Trying vertex %d for colouring \n", v););
     if (v == -1) {
       free(disc_list);
       return false;
@@ -2174,8 +2184,8 @@ static bool colour_scc_cluster(int scc_id, int *colour, int current_colour,
     /* Used for debugging purposes */
     int i = v - scc_offset;
     if (colour[v] > 0 && colour[v] != current_colour) {
-      IF_DEBUG(printf("Dimension %d of SCC %d ", i, scc_id););
-      IF_DEBUG(printf("already coloured with colour %d\n", colour[v]););
+      PLUTO_DEBUG(printf("Dimension %d of SCC %d ", i, scc_id););
+      PLUTO_DEBUG(printf("already coloured with colour %d\n", colour[v]););
       disc_list[num_discarded] = v;
       num_discarded++;
       continue;
@@ -2201,8 +2211,8 @@ static bool colour_scc_cluster(int scc_id, int *colour, int current_colour,
         continue;
       }
       colour[v] = current_colour;
-      IF_DEBUG(printf("Colouring dimension %d of SCC %d ", i, scc_id););
-      IF_DEBUG(printf("with colour %d\n", colour[v]););
+      PLUTO_DEBUG(printf("Colouring dimension %d of SCC %d ", i, scc_id););
+      PLUTO_DEBUG(printf("with colour %d\n", colour[v]););
       free(disc_list);
       return true;
     }
@@ -2331,8 +2341,8 @@ static int *rebuild_scc_cluster_fcg(PlutoProg *prog, int *colour, int c) {
   /* You can update the DDG but do not update the FCG. Doing otherwise will
    * remove edges that prevent permutation, which is unsound. */
   ddg_update(ddg, prog);
-  IF_DEBUG(printf("DDG after colouring with colour %d\n", c););
-  IF_DEBUG(pluto_matrix_print(stdout, ddg->adj););
+  PLUTO_DEBUG(printf("DDG after colouring with colour %d\n", c););
+  PLUTO_DEBUG(pluto_matrix_print(stdout, ddg->adj););
   ddg_compute_scc(prog);
   compute_scc_vertices(ddg);
   int num_sccs = prog->ddg->num_sccs;
@@ -2429,13 +2439,14 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
     /* From the second scc, check if the two sccs must be distributed. */
     if (i >= 1 && scc_has_must_distribute_edges(fcg, ddg, i, prog)) {
       pluto_add_scalar_hyperplanes_between_sccs(prog, prev_scc, i);
-      IF_DEBUG(printf("Updating FCG between SCCs %d and %d\n", prev_scc, i););
+      PLUTO_DEBUG(
+          printf("Updating FCG between SCCs %d and %d\n", prev_scc, i););
       update_fcg_between_sccs(fcg, prev_scc, i, prog);
       /* The scalar cut might satisfy some dependences. */
       dep_satisfaction_update(prog, prog->stmts[0]->trans->nrows - 1);
     }
-    IF_DEBUG(printf("Trying colouring Scc %d of Size %d with colour %d\n", i,
-                    ddg->sccs[i].size, c););
+    PLUTO_DEBUG(printf("Trying colouring Scc %d of Size %d with colour %d\n", i,
+                       ddg->sccs[i].size, c););
 
     bool is_successful = false;
     bool is_distributed = false;
@@ -2455,7 +2466,7 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
               cut_between_sccs(prog, ddg, prev_scc, i);
               update_fcg_between_sccs(fcg, prev_scc, i, prog);
             } else {
-              IF_DEBUG(printf("Adding Scalar hyperplanes without cut\n"););
+              PLUTO_DEBUG(printf("Adding Scalar hyperplanes without cut\n"););
               pluto_add_scalar_hyperplanes_between_sccs(prog, prev_scc, i);
             }
           }
@@ -2466,7 +2477,7 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
               cut_between_sccs(prog, ddg, prev_scc, i);
               update_fcg_between_sccs(fcg, prev_scc, i, prog);
             } else {
-              IF_DEBUG(printf("Adding Scalar hyperplanes without cut\n"););
+              PLUTO_DEBUG(printf("Adding Scalar hyperplanes without cut\n"););
               pluto_add_scalar_hyperplanes_between_sccs(prog, prev_scc, i);
             }
           }
@@ -2484,7 +2495,7 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
     }
     /* If colouring fails in the first SCC */
     if (!is_successful) {
-      IF_DEBUG(printf("Unable to colour SCC %d\n", i););
+      PLUTO_DEBUG(printf("Unable to colour SCC %d\n", i););
 
       fcg = prog->fcg;
       /* In the case of the first SCC, no inter SCC deps can be satisfied. A
@@ -2496,8 +2507,8 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
        * the FCG with respect to the dependences that have already been
        * satisfied along with those satisfied by the cut. */
       if (fcg->to_be_rebuilt == true || i == 0) {
-        IF_DEBUG(printf("FCG Before Reconstruction\n"););
-        IF_DEBUG(pluto_matrix_print(stdout, fcg->adj););
+        PLUTO_DEBUG(printf("FCG Before Reconstruction\n"););
+        PLUTO_DEBUG(pluto_matrix_print(stdout, fcg->adj););
 
         if (options->fuse == kNoFuse) {
           cut_all_sccs(prog, ddg);
@@ -2526,8 +2537,8 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
         prog->fcg->to_be_rebuilt = false;
         graph_free(fcg);
         fcg = prog->fcg;
-        IF_DEBUG(printf("[Pluto]: Fcg After reconstruction\n"););
-        IF_DEBUG(pluto_matrix_print(stdout, fcg->adj););
+        PLUTO_DEBUG(printf("[Pluto]: Fcg After reconstruction\n"););
+        PLUTO_DEBUG(pluto_matrix_print(stdout, fcg->adj););
         /* Needed only if it is not the first SCC. */
         if (i != 0) {
           if (options->scc_cluster) {
@@ -2538,8 +2549,8 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
           if (!is_distributed) {
             /* Colouring was prevented by a fusion preventing dependence.
              * Therefore, cut the DDG, then update the FCG, and then colour. */
-            IF_DEBUG(printf("FCG Before Updating\n"););
-            IF_DEBUG(pluto_matrix_print(stdout, fcg->adj););
+            PLUTO_DEBUG(printf("FCG Before Updating\n"););
+            PLUTO_DEBUG(pluto_matrix_print(stdout, fcg->adj););
 
             if (options->fuse == kNoFuse) {
               cut_all_sccs(prog, ddg);
@@ -2548,9 +2559,10 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
               for (int j = prev_scc; j >= 0; j--) {
                 if (ddg_sccs_direct_connected(ddg, prog, j, i)) {
 
-                  IF_DEBUG(printf("[colour_fcg_scc_based]:Cutting between SCC "
-                                  "%d and %d\n",
-                                  i, j););
+                  PLUTO_DEBUG(
+                      printf("[colour_fcg_scc_based]:Cutting between SCC "
+                             "%d and %d\n",
+                             i, j););
                   cut_between_sccs(prog, ddg, j, i);
                   break;
                 }
@@ -2558,12 +2570,13 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
 
               update_fcg_between_sccs(fcg, prev_scc, i, prog);
             }
-            IF_DEBUG(printf("DDG after Cut\n"););
-            IF_DEBUG(pluto_matrix_print(stdout, ddg->adj););
-            IF_DEBUG(printf("[Pluto] colour_fcg_scc_based: Updating FCG\n"););
+            PLUTO_DEBUG(printf("DDG after Cut\n"););
+            PLUTO_DEBUG(pluto_matrix_print(stdout, ddg->adj););
+            PLUTO_DEBUG(
+                printf("[Pluto] colour_fcg_scc_based: Updating FCG\n"););
 
-            IF_DEBUG(printf("FCG after Updating \n"););
-            IF_DEBUG(pluto_matrix_print(stdout, fcg->adj););
+            PLUTO_DEBUG(printf("FCG after Updating \n"););
+            PLUTO_DEBUG(pluto_matrix_print(stdout, fcg->adj););
             if (options->scc_cluster) {
               is_distributed = colour_scc_cluster(i, colour, c, prog);
             } else {
@@ -2575,9 +2588,9 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
           is_distributed = colour_scc(i, colour, c, 0, -1, prog);
         }
       } else {
-        IF_DEBUG(printf("FCG Before Updating\n"););
-        IF_DEBUG(pluto_matrix_print(stdout, fcg->adj););
-        IF_DEBUG(printf("[Pluto] colour_fcg_scc_based: Updating FCG\n"););
+        PLUTO_DEBUG(printf("FCG Before Updating\n"););
+        PLUTO_DEBUG(pluto_matrix_print(stdout, fcg->adj););
+        PLUTO_DEBUG(printf("[Pluto] colour_fcg_scc_based: Updating FCG\n"););
         if (options->fuse == kNoFuse) {
           cut_all_sccs(prog, ddg);
           update_fcg_between_sccs(fcg, 0, 0, prog);
@@ -2590,10 +2603,10 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
           }
           update_fcg_between_sccs(fcg, prev_scc, i, prog);
         }
-        IF_DEBUG(printf("DDG after Cut\n"););
-        IF_DEBUG(pluto_matrix_print(stdout, ddg->adj););
-        IF_DEBUG(printf("FCG after Updating \n"););
-        IF_DEBUG(pluto_matrix_print(stdout, fcg->adj););
+        PLUTO_DEBUG(printf("DDG after Cut\n"););
+        PLUTO_DEBUG(pluto_matrix_print(stdout, ddg->adj););
+        PLUTO_DEBUG(printf("FCG after Updating \n"););
+        PLUTO_DEBUG(pluto_matrix_print(stdout, fcg->adj););
         if (options->scc_cluster) {
           is_distributed = colour_scc_cluster(i, colour, c, prog);
         } else {
@@ -2603,12 +2616,12 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
       /* Needed in case of partial satisfaction. */
       if (is_distributed == false) {
         int num_satisfied = pluto_compute_dep_satisfaction_precise(prog);
-        IF_DEBUG(printf("Num Deps satisfied with precise check %d\n",
-                        num_satisfied););
+        PLUTO_DEBUG(printf("Num Deps satisfied with precise check %d\n",
+                           num_satisfied););
 
-        IF_DEBUG(pluto_transformations_pretty_print(prog););
+        PLUTO_DEBUG(pluto_transformations_pretty_print(prog););
         pluto_compute_dep_directions(prog);
-        IF_DEBUG(pluto_print_dep_directions(prog););
+        PLUTO_DEBUG(pluto_print_dep_directions(prog););
 
         prog->fcg_colour_time += rtclock() - t_start;
         prog->fcg =
@@ -2621,8 +2634,8 @@ static int *colour_fcg_scc_based(int c, int *colour, PlutoProg *prog) {
         prog->fcg->to_be_rebuilt = false;
         graph_free(fcg);
         fcg = prog->fcg;
-        IF_DEBUG(printf("[Pluto]: Fcg After reconstruction\n"););
-        IF_DEBUG(pluto_matrix_print(stdout, fcg->adj););
+        PLUTO_DEBUG(printf("[Pluto]: Fcg After reconstruction\n"););
+        PLUTO_DEBUG(pluto_matrix_print(stdout, fcg->adj););
         if (options->scc_cluster) {
           is_distributed = colour_scc_cluster(i, colour, c, prog);
         } else {
@@ -2676,7 +2689,7 @@ void find_permutable_dimensions_scc_based(int *colour, PlutoProg *prog) {
   }
 
   for (int i = 1; i <= max_colours; i++) {
-    IF_DEBUG(printf("Colouring FCG with colour %d\n", i););
+    PLUTO_DEBUG(printf("Colouring FCG with colour %d\n", i););
     for (int j = 0; j < prog->ddg->num_sccs; j++) {
       prog->ddg->sccs[j].is_scc_coloured = false;
     }
@@ -2702,7 +2715,7 @@ void find_permutable_dimensions_scc_based(int *colour, PlutoProg *prog) {
       pluto_print_dep_directions(prog);
       assert(0);
     }
-    IF_DEBUG(
+    PLUTO_DEBUG(
         printf("[Pluto]: Num hyperplanes found: %d\n", prog->num_hyperplanes););
     prog->scaled_dims[i - 1] = 1;
 
@@ -2735,23 +2748,24 @@ void find_permutable_dimensions_scc_based(int *colour, PlutoProg *prog) {
       /* You can update the DDG but do not update the FCG. Doing otherwise
        * will remove edges that prevent permutation, which is unsound. */
       ddg_update(ddg, prog);
-      IF_DEBUG(printf("DDG after colouring with colour %d\n", i););
-      IF_DEBUG(pluto_matrix_print(stdout, ddg->adj););
-      IF_DEBUG(printf("[Find_permutable_dims_scc_based]: Updating SCCs \n"););
+      PLUTO_DEBUG(printf("DDG after colouring with colour %d\n", i););
+      PLUTO_DEBUG(pluto_matrix_print(stdout, ddg->adj););
+      PLUTO_DEBUG(
+          printf("[Find_permutable_dims_scc_based]: Updating SCCs \n"););
       ddg_compute_scc(prog);
       compute_scc_vertices(ddg);
     } else {
       /* Reset SCC colouring to enable colouring at the next level */
       reset_scc_colouring(ddg);
     }
-    IF_DEBUG2(pluto_transformations_pretty_print(prog););
-    IF_DEBUG2(pluto_compute_dep_directions(prog););
-    IF_DEBUG2(pluto_compute_dep_satisfaction(prog););
-    IF_DEBUG2(pluto_print_dep_directions(prog););
+    PLUTO_DEBUG_MORE(pluto_transformations_pretty_print(prog););
+    PLUTO_DEBUG_MORE(pluto_compute_dep_directions(prog););
+    PLUTO_DEBUG_MORE(pluto_compute_dep_satisfaction(prog););
+    PLUTO_DEBUG_MORE(pluto_print_dep_directions(prog););
   }
 
-  IF_DEBUG(printf("[Pluto] Colouring Successful\n"););
-  IF_DEBUG(pluto_print_colours(colour, prog););
+  PLUTO_DEBUG(printf("[Pluto] Colouring Successful\n"););
+  PLUTO_DEBUG(pluto_print_colours(colour, prog););
 
   free(colour);
   pluto_matrix_free(par_preventing_adj_mat);
@@ -2876,11 +2890,11 @@ static int scale_shift_permutations(PlutoProg *prog, int *colour, int c) {
   coeffcst->ncols = basecst->ncols;
   assert(coeffcst->ncols == CST_WIDTH);
 
-  IF_DEBUG(printf("Num stmts coloured with colour %d: %d\n", c + 1,
-                  prog->total_coloured_stmts[c]););
+  PLUTO_DEBUG(printf("Num stmts coloured with colour %d: %d\n", c + 1,
+                     prog->total_coloured_stmts[c]););
 
   if (prog->total_coloured_stmts[c] != nstmts) {
-    IF_DEBUG(printf("Not all statements have been coloured\n"););
+    PLUTO_DEBUG(printf("Not all statements have been coloured\n"););
     pluto_constraints_free(boundcst);
     pluto_constraints_free(coeffcst);
     return 0;
@@ -2892,7 +2906,8 @@ static int scale_shift_permutations(PlutoProg *prog, int *colour, int c) {
   /* The permutation to be scaled and shifted at the current level is coloured
    * with colour c+1. */
   int select = c + 1;
-  IF_DEBUG(printf("[pluto] Finding Scaling factors for colour %d\n", select););
+  PLUTO_DEBUG(
+      printf("[pluto] Finding Scaling factors for colour %d\n", select););
 
   /* Add CST_WIDTH number of cols and set appropriate constraints to 1 and set
    * the rest to 0. These redundant cols are then removed. */
@@ -2911,11 +2926,11 @@ static int scale_shift_permutations(PlutoProg *prog, int *colour, int c) {
   int64_t *sol = pluto_prog_constraints_lexmin(coeffcst, prog);
 
   if (sol != NULL) {
-    IF_DEBUG(printf("[pluto] Found a hyperplane\n"));
+    PLUTO_DEBUG(printf("[pluto] Found a hyperplane\n"));
     pluto_add_hyperplane_from_ilp_solution(sol, prog);
     prog->scaling_cst_sol_time += rtclock() - t_start;
     free(sol);
-    IF_DEBUG(
+    PLUTO_DEBUG(
         pluto_transformation_print_level(prog, prog->num_hyperplanes - 1););
     pluto_constraints_free(coeffcst);
     return 1;
@@ -2931,7 +2946,7 @@ static int scale_shift_permutations(PlutoProg *prog, int *colour, int c) {
         pluto_add_hyperplane_from_ilp_solution(sol, prog);
         prog->scaling_cst_sol_time += rtclock() - t_start;
         free(sol);
-        IF_DEBUG(
+        PLUTO_DEBUG(
             pluto_transformation_print_level(prog, prog->num_hyperplanes - 1););
         pluto_constraints_free(coeffcst);
         return 1;
@@ -3203,7 +3218,7 @@ bool introduce_skew(PlutoProg *prog) {
   bool *src_dims = NULL;
   bool is_skew_introduced = false;
   for (int i = 0; i < num_sccs; i++) {
-    IF_DEBUG(printf("Looking for skews in SCC %d \n", i););
+    PLUTO_DEBUG(printf("Looking for skews in SCC %d \n", i););
     /* If there are no dependences for this cc, then no skewing is required. */
     int cc_id = newDDG->vertices[sccs[i].vertices[0]].cc_id;
     if (cc_permute_constraints[cc_id] == NULL) {

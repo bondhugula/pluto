@@ -496,19 +496,19 @@ static bool is_unroll_jam_profitable(Ploop *loop, const PlutoProg *prog) {
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
   unsigned t = get_max_num_innermost_invariant_accesses(loop, prog);
-  IF_DEBUG(printf("Number of accesses with temporal reuse: %d\n", t););
+  PLUTO_DEBUG(printf("Number of accesses with temporal reuse: %d\n", t););
   // If there is no temporal reuse, then unroll jam isn't profitable.
   if (t == 0)
     return false;
   unsigned a = get_max_num_innermost_accesses(loop, prog);
-  IF_DEBUG(pluto_loop_print(loop););
-  IF_DEBUG(
+  PLUTO_DEBUG(pluto_loop_print(loop););
+  PLUTO_DEBUG(
       printf("Total number of unique accesses at innermost level %d\n", a););
   unsigned unroll_factor = options->ufactor;
   int num_reg_required = a * unroll_factor - (t * (unroll_factor - 1));
   int cost = NUM_TOTAL_REGISTERS - num_reg_required;
-  IF_DEBUG(pluto_loop_print(loop););
-  IF_DEBUG(printf("Cost for loop: %d\n", cost););
+  PLUTO_DEBUG(pluto_loop_print(loop););
+  PLUTO_DEBUG(printf("Cost for loop: %d\n", cost););
   if (cost >= 0)
     return true;
   return false;

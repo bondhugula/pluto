@@ -449,6 +449,6 @@ void pluto_iss_dep(PlutoProg *prog) {
   }
   free(long_dep_doms);
 
-  IF_DEBUG(printf("After ISS\n"));
-  IF_DEBUG(pluto_prog_print(stdout, prog));
+  PLUTO_DEBUG(printf("After ISS\n"));
+  PLUTO_DEBUG(pluto_prog_print(stdout, prog));
 }
