@@ -30,10 +30,10 @@
 /// exhibit spatial locality when they are present at the innermost level.
 #define SHORT_STRIDE 4
 
-static int has_spatial_reuse(Stmt *stmt, PlutoAccess *acc, int depth) {
+static int has_spatial_reuse(Stmt *stmt, PlutoAccess *acc, unsigned depth) {
   int *divs;
   PlutoMatrix *newacc = pluto_get_new_access_func(acc->mat, stmt, &divs);
-  assert(depth <= (int)newacc->ncols - 1);
+  assert(depth <= newacc->ncols - 1);
 
   /* Scalars */
   if (newacc->nrows == 0) {
@@ -69,10 +69,10 @@ static unsigned get_num_spatial_accesses(Ploop *loop) {
   unsigned ns = 0;
   for (unsigned i = 0; i < loop->nstmts; i++) {
     Stmt *stmt = loop->stmts[i];
-    for (int j = 0; j < stmt->nreads; j++) {
+    for (unsigned j = 0; j < stmt->nreads; j++) {
       ns += has_spatial_reuse(stmt, stmt->reads[j], loop->depth);
     }
-    for (int j = 0; j < stmt->nwrites; j++) {
+    for (unsigned j = 0; j < stmt->nwrites; j++) {
       ns += has_spatial_reuse(stmt, stmt->writes[j], loop->depth);
     }
   }
@@ -111,7 +111,7 @@ int pluto_loop_is_vectorizable(Ploop *loop, PlutoProg *prog) {
 
 /* Create a .regtile - empty .regtile if no unroll-jammable loops. */
 int gen_reg_tile_file(PlutoProg *prog) {
-  int i;
+  unsigned i;
   PlutoOptions *options = prog->context->options;
 
   HyperplaneProperties *hProps = prog->hProps;
@@ -138,14 +138,16 @@ int gen_reg_tile_file(PlutoProg *prog) {
 /// level. The loop is treated as vectorizable if 1) it is parallel 2) it has
 /// only invariant or short stride accesses (exhibits locality). A weighted
 /// sum of these factors is taken into account.
-Ploop *get_best_vectorizable_loop(Ploop **loops, int nloops, PlutoProg *prog) {
+Ploop *get_best_vectorizable_loop(Ploop **loops, unsigned nloops,
+                                  PlutoProg *prog) {
 
   PlutoContext *context = prog->context;
 
   int max_score = INT_MIN;
   Ploop *best_loop = NULL;
   for (unsigned l = 0; l < nloops; l++) {
-    int a, s, t, v, score;
+    int v, score;
+    unsigned a, s, t;
     a = get_num_accesses(loops[l]);
     s = get_num_spatial_accesses(loops[l]);
     t = get_num_invariant_accesses(loops[l]);
@@ -178,7 +180,7 @@ Band **get_per_stmt_band(Band *band, unsigned *nstmt_bands) {
   unsigned nstmts = band->loop->nstmts;
   unsigned nbands = 0;
   Band **per_stmt_bands = (Band **)malloc(nstmts * sizeof(Band *));
-  for (int i = 0; i < nstmts; i++) {
+  for (unsigned i = 0; i < nstmts; i++) {
     /* Create a Ploop with a single statement i */
     Ploop *loop = pluto_loop_alloc();
     loop->nstmts = 1;
@@ -197,8 +199,8 @@ Band **get_per_stmt_band(Band *band, unsigned *nstmt_bands) {
 /// Assumes that all bands in per_stmt_bands have the same width and begin at
 /// the same depth. Returns true if the statements in bands b1 and b2 are fused
 /// in the tile space.
-static bool are_stmts_fused_in_band(Band **per_stmt_bands, int b1, int b2,
-                                    int num_tiled_levels) {
+static bool are_stmts_fused_in_band(Band **per_stmt_bands, unsigned b1,
+                                    unsigned b2, unsigned num_tiled_levels) {
 
   /* Assumptions of this routine. */
   assert(per_stmt_bands[b1]->loop->depth == per_stmt_bands[b2]->loop->depth &&
@@ -215,8 +217,8 @@ static bool are_stmts_fused_in_band(Band **per_stmt_bands, int b1, int b2,
     if (!pluto_is_depth_scalar(per_stmt_bands[b1]->loop, i)) {
       continue;
     }
-    int col1 = stmt1->trans->ncols - 1;
-    int col2 = stmt2->trans->ncols - 1;
+    unsigned col1 = stmt1->trans->ncols - 1;
+    unsigned col2 = stmt2->trans->ncols - 1;
     if (stmt1->trans->val[i][col1] != stmt2->trans->val[i][col2]) {
       return false;
     }
@@ -228,7 +230,7 @@ static bool are_stmts_fused_in_band(Band **per_stmt_bands, int b1, int b2,
 /// in the tile space. The intra tile loop iterators of all these statements
 /// which are not distributed have to be permuted to the inner levels together.
 Band **fuse_per_stmt_bands(Band **per_stmt_bands, unsigned nbands,
-                           int num_tiled_levels, unsigned *num_fused_bands,
+                           unsigned num_tiled_levels, unsigned *num_fused_bands,
                            PlutoContext *context) {
 
   if (nbands == 0) {
@@ -246,7 +248,7 @@ Band **fuse_per_stmt_bands(Band **per_stmt_bands, unsigned nbands,
 
   /* Compute bands that need to be fused and update band_map. */
   unsigned total_bands = 0;
-  for (int i = 0; i < nbands; i++) {
+  for (unsigned i = 0; i < nbands; i++) {
     /* If the current band is not fused with the band that was seen earlier,
      * then it has to be put in a new band. If it is fused with a band k such
      * that k<i, then all bands j>i would also be fused with k. Hence it is not
@@ -259,7 +261,7 @@ Band **fuse_per_stmt_bands(Band **per_stmt_bands, unsigned nbands,
      * before. Update band_map so that a new band is created for the band i. */
     band_map[i] = total_bands++;
 
-    for (int j = i + 1; j < nbands; j++) {
+    for (unsigned j = i + 1; j < nbands; j++) {
       /* If the statements which were originally in bands i and j have been
        * fused, then skip. */
       if (band_map[i] == band_map[j])
@@ -298,7 +300,7 @@ Band **fuse_per_stmt_bands(Band **per_stmt_bands, unsigned nbands,
     }
     unsigned band_id = band_map[i];
     Ploop *loop = fused_bands[band_id]->loop;
-    int new_num_stmts = loop->nstmts + per_stmt_bands[i]->loop->nstmts;
+    unsigned new_num_stmts = loop->nstmts + per_stmt_bands[i]->loop->nstmts;
     loop->stmts = (Stmt **)realloc(loop->stmts, new_num_stmts * sizeof(Stmt *));
     memcpy(loop->stmts + loop->nstmts, per_stmt_bands[i]->loop->stmts,
            per_stmt_bands[i]->loop->nstmts * sizeof(Stmt *));
@@ -316,7 +318,7 @@ static bool make_parallel_loop_innermost(Band *band, unsigned num_tiled_levels,
                                          PlutoProg *prog) {
   PlutoContext *context = prog->context;
 
-  int depth = band->loop->depth + num_tiled_levels * band->width;
+  unsigned depth = band->loop->depth + num_tiled_levels * band->width;
   unsigned nloops;
   Ploop **loops = pluto_get_loops_under(band->loop->stmts, band->loop->nstmts,
                                         depth, prog, &nloops);
@@ -350,7 +352,7 @@ static bool make_parallel_loop_innermost(Band *band, unsigned num_tiled_levels,
 }
 
 /// Optimize the intra-tile loop order for locality and vectorization.
-bool pluto_intra_tile_optimize_band(Band *band, int num_tiled_levels,
+bool pluto_intra_tile_optimize_band(Band *band, unsigned num_tiled_levels,
                                     PlutoProg *prog) {
   /* Band has to be the innermost band as well */
   if (!pluto_is_band_innermost(band, num_tiled_levels, 0)) {
@@ -391,7 +393,7 @@ bool pluto_intra_tile_optimize_band(Band *band, int num_tiled_levels,
   bool retval = false;
   for (unsigned i = 0; i < num_fused_bands; i++) {
     Band *band = ibands[i];
-    int depth = band->loop->depth + num_tiled_levels * band->width;
+    unsigned depth = band->loop->depth + num_tiled_levels * band->width;
     PLUTO_DEBUG(printf("Getting loop at depth  %d\n", depth););
 
     unsigned nloops;

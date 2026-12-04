@@ -142,7 +142,7 @@ static void compute_deps_pet(struct pet_scop *pscop, PlutoProg *prog,
   isl_union_map_foreach_map(dep_waw, &isl_map_count, &prog->ndeps);
 
   prog->deps = (Dep **)malloc(prog->ndeps * sizeof(Dep *));
-  for (int i = 0; i < prog->ndeps; i++) {
+  for (unsigned i = 0; i < prog->ndeps; i++) {
     prog->deps[i] = pluto_dep_alloc();
   }
   prog->ndeps = 0;
@@ -597,7 +597,7 @@ PlutoProg *pet_to_pluto_prog(struct pet_scop *pscop, isl_ctx *ctx,
   PLUTO_DEBUG(pluto_constraints_compact_print(stdout, prog->param_context));
 
   if (options->codegen_context != -1) {
-    for (int i = 0; i < prog->npar; i++) {
+    for (unsigned i = 0; i < prog->npar; i++) {
       pluto_constraints_add_inequality(prog->codegen_context);
       prog->codegen_context->val[i][i] = 1;
       prog->codegen_context->val[i][prog->codegen_context->ncols - 1] =
@@ -607,13 +607,13 @@ PlutoProg *pet_to_pluto_prog(struct pet_scop *pscop, isl_ctx *ctx,
 
   read_codegen_context_from_file(prog->codegen_context);
 
-  prog->nvar = -1;
+  prog->nvar = 0;
   max_sched_rows = 0;
 
   for (int i = 0; i < pscop->n_stmt; i++) {
     struct pet_stmt *pstmt = pscop->stmts[i];
 
-    int stmt_dim = isl_set_dim(pstmt->domain, isl_dim_set);
+    unsigned stmt_dim = isl_set_dim(pstmt->domain, isl_dim_set);
     prog->nvar = PLMAX(prog->nvar, stmt_dim);
 
     isl_union_map *sched_map = isl_schedule_get_map(pscop->schedule);

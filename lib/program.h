@@ -39,7 +39,7 @@ Stmt *pluto_stmt_alloc(unsigned dim, const PlutoConstraints *domain,
 void pluto_stmt_free(Stmt *stmt);
 Stmt *pluto_stmt_dup(const Stmt *stmt);
 
-void pluto_stmts_print(FILE *fp, Stmt **, int);
+void pluto_stmts_print(FILE *fp, Stmt **, unsigned);
 void pluto_stmt_print(FILE *fp, const Stmt *stmt);
 void pluto_prog_print(FILE *fp, PlutoProg *prog);
 
@@ -60,19 +60,20 @@ void pluto_prog_add_hyperplane(PlutoProg *prog, int pos, PlutoHypType hyp_type);
 
 PlutoMatrix *pluto_stmt_get_remapping(const Stmt *stmt, int **divs);
 
-bool pluto_is_hyperplane_scalar(const Stmt *stmt, int level);
+bool pluto_is_hyperplane_scalar(const Stmt *stmt, unsigned level);
 bool pluto_is_depth_scalar(Ploop *loop, int depth);
-int pluto_stmt_is_member_of(int stmt_id, Stmt **slist, int len);
-int pluto_stmt_is_subset_of(Stmt **s1, int n1, Stmt **s2, int n2);
+int pluto_stmt_is_member_of(int stmt_id, Stmt **slist, unsigned len);
+int pluto_stmt_is_subset_of(Stmt **s1, unsigned n1, Stmt **s2, unsigned n2);
 void pluto_stmt_add_hyperplane(Stmt *stmt, PlutoHypType type, unsigned pos);
 PlutoMatrix *pluto_get_new_access_func(const PlutoMatrix *acc, const Stmt *stmt,
                                        int **divs);
 
-int extract_deps_from_isl_union_map(__isl_keep isl_union_map *umap, Dep **deps,
-                                    int first, Stmt **stmts, PlutoDepType type,
-                                    PlutoContext *context);
+unsigned extract_deps_from_isl_union_map(__isl_keep isl_union_map *umap,
+                                         Dep **deps, unsigned first,
+                                         Stmt **stmts, PlutoDepType type,
+                                         PlutoContext *context);
 
-int pluto_get_max_ind_hyps(const PlutoProg *prog);
+unsigned pluto_get_max_ind_hyps(const PlutoProg *prog);
 unsigned pluto_stmt_get_num_ind_hyps(const Stmt *stmt);
 int pluto_transformations_full_ranked(PlutoProg *prog);
 void pluto_pad_stmt_transformations(PlutoProg *prog);
@@ -83,8 +84,8 @@ void pluto_transformations_print(const PlutoProg *prog);
 void pluto_transformations_pretty_print(const PlutoProg *prog);
 void pluto_print_hyperplane_properties(const PlutoProg *prog);
 void pluto_stmt_transformation_print(const Stmt *stmt);
-void pluto_stmt_print_hyperplane(FILE *fp, const Stmt *stmt, int level);
-void pluto_transformation_print_level(const PlutoProg *prog, int level);
+void pluto_stmt_print_hyperplane(FILE *fp, const Stmt *stmt, unsigned level);
+void pluto_transformation_print_level(const PlutoProg *prog, unsigned level);
 
 PlutoAccess *pluto_access_dup(const PlutoAccess *acc);
 void pluto_dep_free(Dep *dep);

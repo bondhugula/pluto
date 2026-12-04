@@ -29,8 +29,8 @@
 #include "transforms.h"
 #include "version.h"
 
-static int get_num_unsatisfied_deps(Dep **deps, int ndeps);
-static int get_num_unsatisfied_inter_scc_deps(PlutoProg *prog);
+static unsigned get_num_unsatisfied_deps(Dep **deps, unsigned ndeps);
+static unsigned get_num_unsatisfied_inter_scc_deps(PlutoProg *prog);
 
 static bool pluto_diamond_tile(PlutoProg *prog);
 
@@ -50,12 +50,12 @@ static double rtclock() {
  * dependence has been satisfied at 'level'
  *
  */
-int dep_satisfaction_update(PlutoProg *prog, int level) {
-  int i;
-  int num_new_carried;
+unsigned dep_satisfaction_update(PlutoProg *prog, unsigned level) {
+  unsigned i;
+  unsigned num_new_carried;
   PlutoContext *context = prog->context;
 
-  int ndeps = prog->ndeps;
+  unsigned ndeps = prog->ndeps;
   Dep **deps = prog->deps;
 
   num_new_carried = 0;
@@ -83,7 +83,7 @@ int dep_satisfaction_update(PlutoProg *prog, int level) {
 
 /* Check whether all deps are satisfied */
 int deps_satisfaction_check(PlutoProg *prog) {
-  int i;
+  unsigned i;
 
   for (i = 0; i < prog->ndeps; i++) {
     if (IS_RAR(prog->deps[i]->type))
@@ -96,7 +96,7 @@ int deps_satisfaction_check(PlutoProg *prog) {
 }
 
 void pluto_dep_satisfaction_reset(PlutoProg *prog) {
-  int i;
+  unsigned i;
   PlutoContext *context = prog->context;
 
   PLUTO_DEBUG(printf("[pluto] pluto_dep_satisfaction_reset\n"););
@@ -113,7 +113,8 @@ void pluto_dep_satisfaction_reset(PlutoProg *prog) {
  * dependence component would set satvec for that level to one
  */
 void pluto_compute_dep_satisfaction(PlutoProg *prog) {
-  int i, level;
+  int level;
+  unsigned i;
   PlutoContext *context = prog->context;
 
   PLUTO_DEBUG(printf("[pluto] pluto_compute_dep_satisfaction\n"););
@@ -158,7 +159,7 @@ bool dep_is_satisfied(Dep *dep) { return dep->satisfied; }
  */
 static PlutoConstraints *
 get_coeff_bounding_constraints_for_cone_complement(PlutoProg *prog) {
-  int i, npar, nstmts, nvar;
+  unsigned i, npar, nstmts, nvar;
   PlutoContext *context = prog->context;
 
   npar = prog->npar;
@@ -172,7 +173,7 @@ get_coeff_bounding_constraints_for_cone_complement(PlutoProg *prog) {
     pluto_constraints_add_lb(cst, i, 0);
   }
   /* Lower bound for transformation coefficients */
-  for (int s = 0; s < nstmts; s++) {
+  for (unsigned s = 0; s < nstmts; s++) {
     for (i = 0; i < nvar; i++) {
       /* Set this to -4 (is enough) */
       PLUTO_DEBUG_MORE(
@@ -193,19 +194,19 @@ get_coeff_bounding_constraints_for_cone_complement(PlutoProg *prog) {
 
 PlutoMatrix *construct_cplex_objective(const PlutoConstraints *cst,
                                        const PlutoProg *prog) {
-  int npar = prog->npar;
-  int nvar = prog->nvar;
+  unsigned npar = prog->npar;
+  unsigned nvar = prog->nvar;
   PlutoMatrix *obj = pluto_matrix_alloc(1, cst->ncols - 1, prog->context);
   pluto_matrix_set(obj, 0);
 
   /* u */
-  for (int j = 0; j < npar; j++) {
+  for (unsigned j = 0; j < npar; j++) {
     obj->val[0][j] = 5 * 5 * nvar * prog->nstmts;
   }
   /* w */
   obj->val[0][npar] = 5 * nvar * prog->nstmts;
 
-  for (int i = 0, j = npar + 1; i < prog->nstmts; i++) {
+  for (unsigned i = 0, j = npar + 1; i < prog->nstmts; i++) {
     unsigned k;
     for (k = j; k < j + prog->stmts[i]->dim_orig; k++) {
       obj->val[0][k] = (nvar + 2) * (prog->stmts[i]->dim_orig - (k - j));
@@ -225,9 +226,9 @@ PlutoMatrix *construct_cplex_objective(const PlutoConstraints *cst,
  */
 int64_t *pluto_prog_constraints_lexmin(PlutoConstraints *cst, PlutoProg *prog) {
   Stmt **stmts = prog->stmts;
-  int nstmts = prog->nstmts;
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+  unsigned nstmts = prog->nstmts;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
   int num_ccs = prog->ddg->num_ccs;
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
@@ -245,8 +246,8 @@ int64_t *pluto_prog_constraints_lexmin(PlutoConstraints *cst, PlutoProg *prog) {
     redun[i] = 0;
   }
 
-  for (int i = 0; i < nstmts; i++) {
-    for (int j = 0; j < nvar; j++) {
+  for (unsigned i = 0; i < nstmts; i++) {
+    for (unsigned j = 0; j < nvar; j++) {
       redun[coeff_offset + i * (nvar + 1) + j] = !stmts[i]->is_orig_loop[j];
     }
     redun[coeff_offset + i * (nvar + 1) + nvar] = 0;
@@ -258,9 +259,9 @@ int64_t *pluto_prog_constraints_lexmin(PlutoConstraints *cst, PlutoProg *prog) {
    * number of columns need to be removed. */
   unsigned newcols = 0;
   PlutoConstraints *newcst = pluto_constraints_dup(cst);
-  for (int i = 0; i < cst->nrows; i++) {
+  for (unsigned i = 0; i < cst->nrows; i++) {
     unsigned count = 0;
-    for (int j = 0; j < cst->ncols; j++) {
+    for (unsigned j = 0; j < cst->ncols; j++) {
       if (!redun[j]) {
         newcst->val[i][count++] = newcst->val[i][j];
       }
@@ -275,7 +276,7 @@ int64_t *pluto_prog_constraints_lexmin(PlutoConstraints *cst, PlutoProg *prog) {
   /* We do not need to permute in case of pluto-lp-dfp */
   if (!options->dfp) {
     unsigned j = coeff_offset;
-    for (int i = 0; i < nstmts; i++) {
+    for (unsigned i = 0; i < nstmts; i++) {
       for (unsigned k = j; k < j + (stmts[i]->dim_orig) / 2; k++) {
         pluto_constraints_interchange_cols(
             newcst, k, j + (stmts[i]->dim_orig - 1 - (k - j)));
@@ -296,7 +297,7 @@ int64_t *pluto_prog_constraints_lexmin(PlutoConstraints *cst, PlutoProg *prog) {
   } else if (options->glpk || options->lp || options->dfp || options->gurobi) {
     double **val = NULL;
     int **index = NULL;
-    int nrows;
+    unsigned nrows;
 
     nrows = 0;
 
@@ -333,7 +334,7 @@ int64_t *pluto_prog_constraints_lexmin(PlutoConstraints *cst, PlutoProg *prog) {
 
     pluto_matrix_free(obj);
     if (options->lp) {
-      for (int i = 0; i < nrows; i++) {
+      for (unsigned i = 0; i < nrows; i++) {
         free(val[i]);
         free(index[i]);
       }
@@ -349,12 +350,13 @@ int64_t *pluto_prog_constraints_lexmin(PlutoConstraints *cst, PlutoProg *prog) {
 
   int64_t *fsol = NULL;
   if (sol) {
-    int k1, k2, q;
+    int k2;
+    unsigned k1, q;
     int64_t tmp;
     /* Permute the solution in line with the permuted cst */
     if (!options->dfp) {
       unsigned j = coeff_offset;
-      for (int i = 0; i < nstmts; i++) {
+      for (unsigned i = 0; i < nstmts; i++) {
         for (unsigned k = j; k < j + (stmts[i]->dim_orig) / 2; k++) {
           k1 = k;
           k2 = j + (stmts[i]->dim_orig - 1 - (k - j));
@@ -370,7 +372,7 @@ int64_t *pluto_prog_constraints_lexmin(PlutoConstraints *cst, PlutoProg *prog) {
 
     /* Fill the soln with zeros for the redundant variables */
     q = 0;
-    for (int j = 0; j < (int)cst->ncols - 1; j++) {
+    for (unsigned j = 0; j < cst->ncols - 1; j++) {
       fsol[j] = redun[j] ? 0 : sol[q++];
     }
     free(sol);
@@ -383,7 +385,7 @@ int64_t *pluto_prog_constraints_lexmin(PlutoConstraints *cst, PlutoProg *prog) {
 
 /* Is there an edge between some vertex of SCC1 and some vertex of SCC2? */
 int ddg_sccs_direct_connected(Graph *g, PlutoProg *prog, int scc1, int scc2) {
-  int i, j;
+  unsigned i, j;
 
   for (i = 0; i < prog->nstmts; i++) {
     if (prog->stmts[i]->scc_id == scc1) {
@@ -403,13 +405,13 @@ int ddg_sccs_direct_connected(Graph *g, PlutoProg *prog, int scc1, int scc2) {
 /// Cut dependences between two SCCs. Returns the number of dependences cut.
 unsigned cut_between_sccs(PlutoProg *prog, Graph *ddg, int scc1, int scc2) {
   Stmt **stmts = prog->stmts;
-  int nstmts = prog->nstmts;
+  unsigned nstmts = prog->nstmts;
   PlutoContext *context = prog->context;
 
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
 
-  int i, j;
+  unsigned i, j;
 
   if (!ddg_sccs_direct_connected(ddg, prog, scc1, scc2)) {
     return 0;
@@ -450,9 +452,9 @@ unsigned cut_between_sccs(PlutoProg *prog, Graph *ddg, int scc1, int scc2) {
 /// Cut dependences between all SCCs. Return the number of dependences cut.
 unsigned cut_all_sccs(PlutoProg *prog, Graph *ddg) {
   Stmt **stmts = prog->stmts;
-  int nstmts = prog->nstmts;
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+  unsigned nstmts = prog->nstmts;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
   PlutoContext *context = prog->context;
 
   PLUTO_DEBUG(printf("[pluto] Cutting between all SCCs\n"));
@@ -493,8 +495,8 @@ unsigned cut_all_sccs(PlutoProg *prog, Graph *ddg) {
  */
 static unsigned cut_scc_dim_based(PlutoProg *prog, Graph *ddg) {
   Stmt **stmts = prog->stmts;
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
   PlutoContext *context = prog->context;
 
   if (ddg->num_sccs == 1)
@@ -564,7 +566,7 @@ void cut_smart(PlutoProg *prog, Graph *ddg) {
   /* Cut between SCCs that are far away */
   for (unsigned i = 0; i < ddg->num_sccs - 1; i++) {
     for (unsigned j = ddg->num_sccs - 1; j >= i + 1; j--) {
-      if ((int)prog->stmts[0]->trans->nrows <= 4 * prog->nvar + 2) {
+      if (prog->stmts[0]->trans->nrows <= 4 * prog->nvar + 2) {
         if (ddg_sccs_direct_connected(ddg, prog, i, j)) {
           cut_between_sccs(prog, ddg, i, j);
         }
@@ -592,7 +594,7 @@ static void cut_conservative(PlutoProg *prog, Graph *ddg) {
   /* Cut between SCCs that are far away */
   for (unsigned i = 0; i < ddg->num_sccs - 1; i++) {
     for (unsigned j = ddg->num_sccs - 1; j >= i + 1; j--) {
-      if ((int)prog->stmts[0]->trans->nrows <= 4 * prog->nvar + 2) {
+      if (prog->stmts[0]->trans->nrows <= 4 * prog->nvar + 2) {
         if (cut_between_sccs(prog, ddg, i, j)) {
           return;
         }
@@ -617,7 +619,8 @@ static void cut_conservative(PlutoProg *prog, Graph *ddg) {
 static PlutoConstraints *get_linear_ind_constraints(const PlutoProg *prog,
                                                     const PlutoConstraints *cst,
                                                     bool lin_ind_mode) {
-  int npar, nvar, nstmts, i, j, k, orthosum;
+  int k, orthosum;
+  unsigned npar, nvar, nstmts, i, j;
   int orthonum[prog->nstmts];
   PlutoConstraints ***orthcst;
   Stmt **stmts;
@@ -693,17 +696,17 @@ static PlutoConstraints *get_linear_ind_constraints(const PlutoProg *prog,
 // \sigma\limits_{j=0}^{num_ccs} u_i^j
 static PlutoConstraints *get_per_cc_obj_sum_constraints(PlutoProg *prog) {
   int num_ccs = prog->ddg->num_ccs;
-  int npar = prog->npar;
-  int nrows = npar + 1;
-  int nvar = prog->nvar;
-  int nstmts = prog->nstmts;
+  unsigned npar = prog->npar;
+  unsigned nrows = npar + 1;
+  unsigned nvar = prog->nvar;
+  unsigned nstmts = prog->nstmts;
   int ncols = (num_ccs * (npar + 1)) + CST_WIDTH;
   PlutoConstraints *obj_sum_cst =
       pluto_constraints_alloc(nrows, ncols, prog->context);
   obj_sum_cst->nrows = nrows;
   obj_sum_cst->ncols = ncols;
 
-  for (int i = 0; i < npar + 1; i++) {
+  for (unsigned i = 0; i < npar + 1; i++) {
     obj_sum_cst->val[i][i] = 1;
     for (int j = 1; j <= num_ccs; j++) {
       obj_sum_cst->val[i][j * (npar + 1) + i] = -1;
@@ -721,11 +724,11 @@ static PlutoConstraints *get_per_cc_obj_sum_constraints(PlutoProg *prog) {
  * solution constraints are added in such a case, the trivial zero solution will
  * end up being returned.
  */
-int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
-                                int max_sols, int band_depth) {
-  int nstmts = prog->nstmts;
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+unsigned find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
+                                     unsigned max_sols, unsigned band_depth) {
+  unsigned nstmts = prog->nstmts;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
@@ -733,8 +736,6 @@ int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
                       "[pluto] find_permutable_hyperplanes: max "
                       "solution(s): %d; band depth: %d\n",
                       max_sols, band_depth));
-
-  assert(max_sols >= 0);
 
   if (max_sols == 0)
     return 0;
@@ -745,7 +746,7 @@ int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
   pluto_constraints_add(basecst, boundcst);
   pluto_constraints_free(boundcst);
 
-  int num_sols_found = 0;
+  unsigned num_sols_found = 0;
   /* We don't expect to add a lot to basecst - just ortho constraints
    * and trivial soln avoidance constraints; instead of duplicating basecst,
    * we will just allocate once and copy each time */
@@ -811,8 +812,8 @@ int find_permutable_hyperplanes(PlutoProg *prog, bool hyp_search_mode,
  * Returns H_LOOP if this hyperplane is a real loop or H_SCALAR if it's a scalar
  * dimension (beta row or node splitter)
  */
-static int get_loop_type(Stmt *stmt, int level) {
-  for (int j = 0; j < (int)stmt->trans->ncols - 1; j++) {
+static int get_loop_type(Stmt *stmt, unsigned level) {
+  for (unsigned j = 0; j < stmt->trans->ncols - 1; j++) {
     if (stmt->trans->val[level][j] > 0) {
       return H_LOOP;
     }
@@ -823,7 +824,7 @@ static int get_loop_type(Stmt *stmt, int level) {
 
 /* Cut based on the .fst or the .precut file; returns false if there is neither
  * or if it fails. */
-static bool precut(PlutoProg *prog, Graph *ddg, int depth) {
+static bool precut(PlutoProg *prog, Graph *ddg, unsigned depth) {
   int ncomps;
 
   int nstmts = prog->nstmts;
@@ -837,8 +838,8 @@ static bool precut(PlutoProg *prog, Graph *ddg, int depth) {
     return false;
 
   Stmt **stmts = prog->stmts;
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
 
   FILE *cutFp = fopen(".fst", "r");
 
@@ -980,7 +981,7 @@ static bool precut(PlutoProg *prog, Graph *ddg, int depth) {
 }
 
 void pluto_compute_dep_directions(PlutoProg *prog) {
-  int i, level;
+  unsigned i, level;
 
   Dep **deps = prog->deps;
 
@@ -996,7 +997,7 @@ void pluto_compute_dep_directions(PlutoProg *prog) {
 }
 
 void pluto_detect_hyperplane_types_stmtwise(PlutoProg *prog) {
-  for (int s = 0; s < prog->nstmts; s++) {
+  for (unsigned s = 0; s < prog->nstmts; s++) {
     Stmt *stmt = prog->stmts[s];
     for (unsigned i = 0; i < stmt->trans->nrows; i++) {
       stmt->hyp_types[i] =
@@ -1007,8 +1008,8 @@ void pluto_detect_hyperplane_types_stmtwise(PlutoProg *prog) {
 
 /* Detect H_LOOP or H_SCALAR from scratch */
 void pluto_detect_hyperplane_types(PlutoProg *prog) {
-  int i, depth;
-  int nstmts = prog->nstmts;
+  unsigned i, depth;
+  unsigned nstmts = prog->nstmts;
 
   for (depth = 0; depth < prog->num_hyperplanes; depth++) {
     for (i = 0; i < nstmts; i++) {
@@ -1020,7 +1021,8 @@ void pluto_detect_hyperplane_types(PlutoProg *prog) {
 }
 
 void pluto_print_depsat_vectors(PlutoProg *prog, int levels) {
-  int i, j;
+  int j;
+  unsigned i;
   Dep **deps;
 
   deps = prog->deps;
@@ -1042,7 +1044,7 @@ void pluto_print_depsat_vectors(PlutoProg *prog, int levels) {
 }
 
 void pluto_print_dep_directions(PlutoProg *prog) {
-  int i, j, ndeps, nlevels;
+  unsigned i, j, ndeps, nlevels;
   Dep **deps;
 
   deps = prog->deps;
@@ -1090,10 +1092,10 @@ void pluto_print_dep_directions(PlutoProg *prog) {
  * expression to be constructed. Fix this implementation (too brittle).
  */
 static void normalize_domains(PlutoProg *prog) {
-  int i, j, k;
+  unsigned i, j, k;
 
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
   PlutoContext *context = prog->context;
 
   /* If one dep distance is <= N and another <= M, how do you bound them?
@@ -1111,7 +1113,7 @@ static void normalize_domains(PlutoProg *prog) {
    * aggregate constraints on the parameters, and add them to each
    * dependence polyhedron
    */
-  int count = 0;
+  unsigned count = 0;
   if (npar >= 1) {
     PlutoConstraints *param_context =
         pluto_constraints_alloc(prog->nstmts * npar, npar + 1, prog->context);
@@ -1121,7 +1123,7 @@ static void normalize_domains(PlutoProg *prog) {
       for (unsigned j = 0; j < prog->stmts[i]->dim_orig; j++) {
         fourier_motzkin_eliminate(copy, 0);
       }
-      assert((int)copy->ncols == npar + 1);
+      assert(copy->ncols == npar + 1);
       count += copy->nrows;
 
       if (count <= prog->nstmts * npar) {
@@ -1171,8 +1173,8 @@ static void normalize_domains(PlutoProg *prog) {
 
   for (i = 0; i < prog->ndeps; i++) {
     Dep *dep = prog->deps[i];
-    int src_dim = prog->stmts[dep->src]->dim;
-    int target_dim = prog->stmts[dep->dest]->dim;
+    unsigned src_dim = prog->stmts[dep->src]->dim;
+    unsigned target_dim = prog->stmts[dep->dest]->dim;
     assert(dep->dpolytope->ncols ==
            (unsigned)src_dim + target_dim + prog->npar + 1);
   }
@@ -1229,13 +1231,13 @@ static void normalize_domains(PlutoProg *prog) {
 /* Remove padding dimensions that were added earlier; transformation matrices
  * will have stmt->dim + npar + 1 columns after this function */
 static void denormalize_domains(PlutoProg *prog) {
-  int i, j;
+  unsigned i, j;
 
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
 
   for (i = 0; i < prog->nstmts; i++) {
-    int del_count;
+    unsigned del_count;
     Stmt *stmt = prog->stmts[i];
     del_count = 0;
     for (j = 0; j < nvar; j++) {
@@ -1266,13 +1268,12 @@ static void denormalize_domains(PlutoProg *prog) {
 /// that will form the cone with the conc start hyperplane
 /// cone_complement_hyps: will be set to the cone complement hyperplanes found
 /// for statements in the band.
-static int
-find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
-                                unsigned evict_pos, int cone_complement_pos,
-                                PlutoConstraints *basecst, PlutoProg *prog,
-                                PlutoMatrix **cone_complement_hyps) {
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+static int find_cone_complement_hyperplane(
+    Band *band, PlutoMatrix *conc_start_faces, unsigned evict_pos,
+    unsigned cone_complement_pos, PlutoConstraints *basecst, PlutoProg *prog,
+    PlutoMatrix **cone_complement_hyps) {
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
   unsigned nstmts = band->loop->nstmts;
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
@@ -1289,8 +1290,8 @@ find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
 
   /* All lambdas >=1 */
   for (unsigned i = 0; i < nstmts; i++) {
-    int stmt_offset = npar + 1 + prog->nstmts * (nvar + 1) + i * nvar;
-    for (int j = 0; j < nvar; j++) {
+    unsigned stmt_offset = npar + 1 + prog->nstmts * (nvar + 1) + i * nvar;
+    for (unsigned j = 0; j < nvar; j++) {
       pluto_constraints_add_inequality(lambda_cst);
       lambda_cst->val[lambda_cst->nrows - 1][stmt_offset + j] = 1;
       lambda_cst->val[lambda_cst->nrows - 1][lambda_cst->ncols - 1] = -1;
@@ -1303,8 +1304,8 @@ find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
   for (unsigned s = 0; s < nstmts; s++) {
     Stmt *stmt = band->loop->stmts[s];
     int trans_coeff_offset = npar + 1 + stmt->id * (nvar + 1);
-    int lambda_offset = npar + 1 + prog->nstmts * (nvar + 1) + s * nvar;
-    for (int j = 0; j < nvar; j++) {
+    unsigned lambda_offset = npar + 1 + prog->nstmts * (nvar + 1) + s * nvar;
+    for (unsigned j = 0; j < nvar; j++) {
       pluto_constraints_add_equality(lambda_cst);
       lambda_cst->val[lambda_cst->nrows - 1][trans_coeff_offset + j] = 1;
 
@@ -1318,7 +1319,7 @@ find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
             stmt->trans->val[cone_complement_pos][j];
       } else {
         // Full dimensional concurrent start.
-        int lambda_k = 0;
+        unsigned lambda_k = 0;
         /* Just for the band depth hyperplanes */
         for (unsigned k = band->loop->depth;
              k < band->loop->depth + band->width; k++) {
@@ -1345,7 +1346,7 @@ find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
   pluto_constraints_add(con_start_cst, boundcst);
   pluto_constraints_free(boundcst);
 
-  for (int i = 0; i < nvar * nstmts; i++) {
+  for (unsigned i = 0; i < nvar * nstmts; i++) {
     pluto_constraints_add_dim(con_start_cst, basecst->ncols - 1, NULL);
   }
 
@@ -1368,12 +1369,12 @@ find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
       Stmt *stmt = band->loop->stmts[j];
       cone_complement_hyps[j] =
           pluto_matrix_alloc(1, stmt->dim + npar + 1, context);
-      for (int k = 0; k < nvar; k++) {
+      for (unsigned k = 0; k < nvar; k++) {
         cone_complement_hyps[j]->val[0][k] =
             bestsol[npar + 1 + stmt->id * (nvar + 1) + k];
       }
       /* No parametric shifts. */
-      for (int k = nvar; k < nvar + npar; k++) {
+      for (unsigned k = nvar; k < nvar + npar; k++) {
         cone_complement_hyps[j]->val[0][k] = 0;
       }
       cone_complement_hyps[j]->val[0][nvar + npar] =
@@ -1396,7 +1397,7 @@ find_cone_complement_hyperplane(Band *band, PlutoMatrix *conc_start_faces,
  * face allowing concurrent start
  */
 static int is_concurrent_start_face(Band *band, PlutoMatrix *conc_start_faces,
-                                    int d) {
+                                    unsigned d) {
   for (unsigned s = 0; s < band->loop->nstmts; s++) {
     if (pluto_vector_is_parallel(band->loop->stmts[s]->trans, d,
                                  conc_start_faces, s)) {
@@ -1411,8 +1412,8 @@ static int is_concurrent_start_face(Band *band, PlutoMatrix *conc_start_faces,
  * that will be evicted; if there is none, return
  * the last hyperplane
  */
-static int find_hyperplane_to_be_evicted(Band *band,
-                                         PlutoMatrix *conc_start_faces) {
+static unsigned find_hyperplane_to_be_evicted(Band *band,
+                                              PlutoMatrix *conc_start_faces) {
   for (int d = band->loop->depth;
        d < (int)band->loop->depth + (int)band->width - 1; d++) {
     if (is_concurrent_start_face(band, conc_start_faces, d))
@@ -1423,8 +1424,8 @@ static int find_hyperplane_to_be_evicted(Band *band,
 }
 
 /* Copy h2 into h1 */
-static void copy_hyperplane(int64_t *h1, int64_t *h2, int ncols) {
-  int j;
+static void copy_hyperplane(int64_t *h1, int64_t *h2, unsigned ncols) {
+  unsigned j;
 
   for (j = 0; j < ncols; j++) {
     h1[j] = h2[j];
@@ -1438,27 +1439,29 @@ static void copy_hyperplane(int64_t *h1, int64_t *h2, int ncols) {
  *
  */
 int pluto_auto_transform(PlutoProg *prog) {
-  int i, j, s, nsols, depth;
+  int i;
+  unsigned j, s, nsols, depth;
   /* The maximum number of linearly independent solutions needed across all
    * statements */
-  int num_ind_sols_req;
+  unsigned num_ind_sols_req;
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
   /* The number of linearly independent solutions found (max across all
    * statements) */
-  int num_ind_sols_found;
+  unsigned num_ind_sols_found;
   /* Pluto algo mode -- LAZY or EAGER */
   bool hyp_search_mode;
 
 #if defined GLPK || defined GUROBI
   Graph *fcg;
-  int *colour, nVertices;
+  int *colour;
+  unsigned nVertices;
   int is_skewed = false;
 #endif
 
   Stmt **stmts = prog->stmts;
-  int nstmts = prog->nstmts;
+  unsigned nstmts = prog->nstmts;
 
   for (i = 0; i < prog->ndeps; i++) {
     prog->deps[i]->satisfied = false;
@@ -1472,8 +1475,8 @@ int pluto_auto_transform(PlutoProg *prog) {
   }
 
   Graph *ddg = prog->ddg;
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
 
   if (nstmts == 0)
     return 0;
@@ -1482,7 +1485,7 @@ int pluto_auto_transform(PlutoProg *prog) {
       (PlutoMatrix **)malloc(nstmts * sizeof(PlutoMatrix *));
   PlutoHypType **orig_hyp_types =
       (PlutoHypType **)malloc(nstmts * sizeof(PlutoHypType *));
-  int orig_num_hyperplanes = prog->num_hyperplanes;
+  unsigned orig_num_hyperplanes = prog->num_hyperplanes;
   HyperplaneProperties *orig_hProps = prog->hProps;
 
   /* Get rid of any existing transformation */
@@ -1583,7 +1586,7 @@ int pluto_auto_transform(PlutoProg *prog) {
     }
 
     colour = (int *)malloc(nVertices * sizeof(int));
-    for (int i = 0; i < nVertices; i++) {
+    for (unsigned i = 0; i < nVertices; i++) {
       colour[i] = 0;
     }
 
@@ -1605,7 +1608,7 @@ int pluto_auto_transform(PlutoProg *prog) {
     prog->total_coloured_stmts = (int *)malloc(nvar * sizeof(int));
     prog->scaled_dims = (int *)malloc(nvar * sizeof(int));
     prog->coloured_dims = 0;
-    for (int i = 0; i < nvar; i++) {
+    for (unsigned i = 0; i < nvar; i++) {
       prog->total_coloured_stmts[i] = 0;
       prog->scaled_dims[i] = 0;
     }
@@ -1627,7 +1630,7 @@ int pluto_auto_transform(PlutoProg *prog) {
     /* If there are any unsatisfied deps, they have to be
      * distributed at the innermost level. */
     pluto_dep_satisfaction_reset(prog);
-    for (int i = 0; i < prog->num_hyperplanes; i++) {
+    for (unsigned i = 0; i < prog->num_hyperplanes; i++) {
       dep_satisfaction_update(prog, i);
     }
     if (!deps_satisfaction_check(prog)) {
@@ -1800,8 +1803,8 @@ int pluto_auto_transform(PlutoProg *prog) {
   return 0;
 }
 
-static int get_num_unsatisfied_deps(Dep **deps, int ndeps) {
-  int i, count;
+static unsigned get_num_unsatisfied_deps(Dep **deps, unsigned ndeps) {
+  unsigned i, count;
 
   count = 0;
   for (i = 0; i < ndeps; i++) {
@@ -1815,10 +1818,10 @@ static int get_num_unsatisfied_deps(Dep **deps, int ndeps) {
   return count;
 }
 
-static int get_num_unsatisfied_inter_scc_deps(PlutoProg *prog) {
-  int i;
+static unsigned get_num_unsatisfied_inter_scc_deps(PlutoProg *prog) {
+  unsigned i;
 
-  int count = 0;
+  unsigned count = 0;
   for (i = 0; i < prog->ndeps; i++) {
     Dep *dep = prog->deps[i];
     if (IS_RAR(dep->type))
@@ -1840,7 +1843,7 @@ void ddg_print(Graph *g) { pluto_matrix_print(stdout, g->adj); }
  * are satisfied
  **/
 void ddg_update(Graph *g, PlutoProg *prog) {
-  int i, j;
+  unsigned i, j;
   Dep *dep;
   PlutoContext *context = prog->context;
 
@@ -1864,7 +1867,7 @@ void ddg_update(Graph *g, PlutoProg *prog) {
  * Create the DDG (RAR deps not included) from the unsatisfied deps
  */
 Graph *ddg_create(PlutoProg *prog) {
-  int i;
+  unsigned i;
 
   Graph *g = graph_alloc(prog->nstmts, prog->context);
 
@@ -1884,7 +1887,7 @@ Graph *ddg_create(PlutoProg *prog) {
  * Get the dimensionality of the stmt with max dimensionality in the SCC
  */
 static int get_max_orig_dim_in_scc(PlutoProg *prog, int scc_id) {
-  int i;
+  unsigned i;
 
   int max = -1;
   for (i = 0; i < prog->nstmts; i++) {
@@ -1898,11 +1901,11 @@ static int get_max_orig_dim_in_scc(PlutoProg *prog, int scc_id) {
 }
 
 /* Number of vertices in a given SCC */
-static int get_scc_size(PlutoProg *prog, int scc_id) {
-  int i;
+static unsigned get_scc_size(PlutoProg *prog, int scc_id) {
+  unsigned i;
   Stmt *stmt;
 
-  int num = 0;
+  unsigned num = 0;
   for (i = 0; i < prog->nstmts; i++) {
     stmt = prog->stmts[i];
     if (stmt->scc_id == scc_id) {
@@ -1915,10 +1918,10 @@ static int get_scc_size(PlutoProg *prog, int scc_id) {
 
 /* Compute the connected components of the graph */
 void ddg_compute_cc(PlutoProg *prog) {
-  int i;
+  unsigned i;
   int cc_id = -1;
   int num_cc = 0;
-  int stmt_id;
+  unsigned stmt_id;
   int time = 0;
   PlutoContext *context = prog->context;
 
@@ -1968,7 +1971,7 @@ void ddg_compute_scc(PlutoProg *prog) {
 
   for (i = 0; i < g->nVertices; i++) {
     g->vertices[i].scc_id = gT->vertices[i].scc_id;
-    int stmt_id = gT->vertices[i].id;
+    unsigned stmt_id = gT->vertices[i].id;
     assert(stmt_id == i);
     prog->stmts[i]->scc_id = g->vertices[i].scc_id;
   }
@@ -1998,7 +2001,7 @@ PlutoConstraints *pluto_stmt_get_schedule(const Stmt *stmt) {
   trans = stmt->trans;
   sched = pluto_matrix_dup(trans);
 
-  for (int i = 0; i < (int)sched->nrows; i++) {
+  for (unsigned i = 0; i < sched->nrows; i++) {
     pluto_matrix_negate_row(sched, sched->nrows - 1 - i);
     pluto_matrix_add_col(sched, 0);
     sched->val[(int)trans->nrows - 1 - i][0] = 1;
@@ -2017,7 +2020,7 @@ void pluto_update_deps(Stmt *stmt, PlutoConstraints *cst, PlutoProg *prog) {
 
   assert(cst->ncols == stmt->domain->ncols);
 
-  for (int i = 0; i < prog->ndeps; i++) {
+  for (unsigned i = 0; i < prog->ndeps; i++) {
     Dep *dep = prog->deps[i];
     if (stmts[dep->src] == stmt) {
       PlutoConstraints *cst_l = pluto_constraints_dup(cst);
@@ -2039,7 +2042,7 @@ void pluto_update_deps(Stmt *stmt, PlutoConstraints *cst, PlutoProg *prog) {
     }
   }
 
-  for (int i = 0; i < prog->ntransdeps; i++) {
+  for (unsigned i = 0; i < prog->ntransdeps; i++) {
     Dep *dep = prog->transdeps[i];
     if (stmts[dep->src] == stmt) {
       PlutoConstraints *cst_l = pluto_constraints_dup(cst);
@@ -2065,7 +2068,8 @@ void pluto_update_deps(Stmt *stmt, PlutoConstraints *cst, PlutoProg *prog) {
 /// Returns true if these statements are completely fused until the innermost
 /// level.
 /// This assumes one-to-one transformations for statements.
-bool pluto_are_stmts_fused(Stmt **stmts, int nstmts, const PlutoProg *prog) {
+bool pluto_are_stmts_fused(Stmt **stmts, unsigned nstmts,
+                           const PlutoProg *prog) {
   /// Find the deepest loop hyperplane for the first statement.
   int d;
   for (d = prog->num_hyperplanes - 1; d >= 0; --d) {
@@ -2171,16 +2175,16 @@ static bool pluto_diamond_tile(PlutoProg *prog) {
       cone_complement_hyps[i] = NULL;
     }
 
-    int first_loop_hyp = band->loop->depth;
+    unsigned first_loop_hyp = band->loop->depth;
     /*
      * Find the hyperplane that will be replaced by the newly found hyperplane.
      * Concurrent start pertains to the first band alone
      */
-    int evict_pos = find_hyperplane_to_be_evicted(band, conc_start_faces);
+    unsigned evict_pos = find_hyperplane_to_be_evicted(band, conc_start_faces);
 
     /* If we haven't yet found the cone_complement_pos, just
      * choose the first one as the cone_complement_pos */
-    int cone_complement_pos = first_loop_hyp;
+    unsigned cone_complement_pos = first_loop_hyp;
 
     /* If first_loop_hyp hyperplane itself is to be replaced,
      * choose the next one as cone_complement_pos */

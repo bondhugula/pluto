@@ -62,23 +62,23 @@ get_feautrier_schedule_constraints(PlutoProg *prog,
 /* Builds validity and bounding function constraints for a dependence */
 static void compute_permutability_constraints_dep(Dep *dep, PlutoProg *prog) {
   PlutoConstraints *cst, *tiling_valid_cst, *bounding_func_cst;
-  int j, r;
+  unsigned j, r;
   PlutoMatrix *phi;
   PlutoContext *context = prog->context;
   PlutoOptions *options = prog->context->options;
 
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
   Stmt **stmts = prog->stmts;
-  int nstmts = prog->nstmts;
+  unsigned nstmts = prog->nstmts;
 
   /* IMPORTANT: It's assumed that all statements are of dimensionality nvar */
 
   PLUTO_DEBUG(printf("[pluto] compute permutability constraints: Dep %d\n",
                      dep->id + 1););
 
-  int dest_stmt = dep->dest;
-  int src_stmt = dep->src;
+  unsigned dest_stmt = dep->dest;
+  unsigned src_stmt = dep->src;
 
   PlutoConstraints *dpoly = pluto_constraints_dup(dep->dpolytope);
 
@@ -185,8 +185,8 @@ static void compute_permutability_constraints_dep(Dep *dep, PlutoProg *prog) {
   cst->nrows = 0;
   cst->ncols = CST_WIDTH;
 
-  int src_offset = npar + 1 + src_stmt * (nvar + 1);
-  int dest_offset = npar + 1 + dest_stmt * (nvar + 1);
+  unsigned src_offset = npar + 1 + src_stmt * (nvar + 1);
+  unsigned dest_offset = npar + 1 + dest_stmt * (nvar + 1);
 
   /* Permutability constraints only for non-RAR deps */
   if (!IS_RAR(dep->type)) {
@@ -248,7 +248,7 @@ static void compute_permutability_constraints_dep(Dep *dep, PlutoProg *prog) {
 
   /* Coefficients of those dimensions that were added for padding
    * are of no utility */
-  for (int k = 0; k < nvar; k++) {
+  for (unsigned k = 0; k < nvar; k++) {
     if (!stmts[src_stmt]->is_orig_loop[k]) {
       for (unsigned j = 0; j < cst->nrows; j++) {
         cst->val[j][src_offset + k] = 0;
@@ -279,7 +279,7 @@ void compute_pairwise_permutability(Dep *dep, PlutoProg *prog) {
  * SCC */
 PlutoConstraints *get_scc_permutability_constraints(int scc_id,
                                                     PlutoProg *prog) {
-  int i, ndeps, src, dest;
+  unsigned i, ndeps, src, dest;
   Dep *dep;
   PlutoContext *context = prog->context;
 
@@ -315,14 +315,14 @@ PlutoConstraints *get_scc_permutability_constraints(int scc_id,
 /// Computes permutability constraints for all the dependences within the input
 /// connected component.
 PlutoConstraints *get_cc_permutability_constraints(int cc_id, PlutoProg *prog) {
-  int ndeps = prog->ndeps;
+  unsigned ndeps = prog->ndeps;
 
   PlutoConstraints *cc_dep_cst = NULL;
 
-  for (int i = 0; i < ndeps; i++) {
+  for (unsigned i = 0; i < ndeps; i++) {
     Dep *dep = prog->deps[i];
-    int src = dep->src;
-    int dest = dep->dest;
+    unsigned src = dep->src;
+    unsigned dest = dep->dest;
     if (dep_is_satisfied(dep)) {
       continue;
     }
@@ -343,7 +343,7 @@ PlutoConstraints *get_cc_permutability_constraints(int cc_id, PlutoProg *prog) {
 
 /* This function itself is NOT thread-safe for the same PlutoProg */
 PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
-  int nstmts, nvar, npar, ndeps, total_cst_rows;
+  unsigned nstmts, nvar, npar, ndeps, total_cst_rows;
   PlutoConstraints *globcst;
   Dep **deps;
   PlutoContext *context = prog->context;
@@ -363,7 +363,7 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
   if (skipfp) {
     int num;
     while (fscanf(skipfp, "%d", &num) == 1) {
-      if (num < 1 || num > ndeps)
+      if (num < 1 || num > (int)ndeps)
         continue;
       skipdeps[num - 1] = 1;
       printf("\tskipping dep %d\n", num);
@@ -374,7 +374,7 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
   total_cst_rows = 0;
 
   /* Compute the constraints and store them in dep->cst */
-  for (int i = 0; i < ndeps; i++) {
+  for (unsigned i = 0; i < ndeps; i++) {
     Dep *dep = deps[i];
 
     if (skipdeps[i])
@@ -408,7 +408,7 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
   globcst->nrows = 0;
 
   /* Add constraints to globcst */
-  int i;
+  unsigned i;
   unsigned inc;
   for (i = 0, inc = 0; i < ndeps; i++) {
     Dep *dep = deps[i];
@@ -435,7 +435,7 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
       int cc_id = prog->stmts[dep->src]->cc_id;
       unsigned source_col_offset = (npar + 1) * prog->ddg->num_ccs;
       unsigned target_col_offset = npar + 1 + (npar + 1) * cc_id;
-      for (int j = 0; j < npar + 1; j++) {
+      for (unsigned j = 0; j < npar + 1; j++) {
         pluto_constraints_interchange_cols(newcst, source_col_offset + j,
                                            target_col_offset + j);
       }
@@ -483,8 +483,8 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
 static PlutoConstraints *
 get_feautrier_schedule_constraints_dep(Dep *dep, PlutoProg *prog) {
   PlutoConstraints *cst, *sched_valid_cst;
-  int nstmts, nvar, npar, src_stmt, dest_stmt, j, k, r;
-  int src_offset, dest_offset;
+  unsigned nstmts, nvar, npar, src_stmt, dest_stmt, j, k, r;
+  unsigned src_offset, dest_offset;
   PlutoMatrix *phi;
   Stmt **stmts;
   PlutoContext *context = prog->context;
@@ -606,17 +606,17 @@ get_feautrier_schedule_constraints_dep(Dep *dep, PlutoProg *prog) {
 static PlutoConstraints *
 get_feautrier_schedule_constraints(PlutoProg *prog,
                                    const std::vector<Stmt *> &stmts) {
-  int ndeps = prog->ndeps;
+  unsigned ndeps = prog->ndeps;
   Dep **deps = prog->deps;
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
   PlutoContext *context = prog->context;
 
   PlutoConstraints *fcst = pluto_constraints_alloc(
       ndeps * nvar, (npar + 1 + prog->nstmts * (nvar + 1) + 1), context);
 
   /* Compute the constraints and store them */
-  for (int i = 0, inc = 0; i < ndeps; i++) {
+  for (unsigned i = 0, inc = 0; i < ndeps; i++) {
     Dep *dep = deps[i];
 
     if (context->options->rar == 0 && IS_RAR(dep->type)) {
@@ -690,9 +690,9 @@ PlutoConstraints **get_stmt_lin_ind_constraints(Stmt *stmt,
                                                 const PlutoProg *prog,
                                                 const PlutoConstraints *currcst,
                                                 int *orthonum) {
-  int nvar = prog->nvar;
-  int npar = prog->npar;
-  int nstmts = prog->nstmts;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
+  unsigned nstmts = prog->nstmts;
   HyperplaneProperties *hProps = prog->hProps;
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
@@ -709,7 +709,7 @@ PlutoConstraints **get_stmt_lin_ind_constraints(Stmt *stmt,
   /* Get rid of the variables that don't appear in the domain of this
    * statement and also beta rows */
   unsigned p = 0;
-  for (int i = 0; i < nvar; i++) {
+  for (unsigned i = 0; i < nvar; i++) {
     if (stmt->is_orig_loop[i]) {
       p++;
     }
@@ -730,7 +730,7 @@ PlutoConstraints **get_stmt_lin_ind_constraints(Stmt *stmt,
   isl_mat *h = isl_mat_alloc(ctx, q, p);
 
   p = 0;
-  for (int i = 0; i < nvar; i++) {
+  for (unsigned i = 0; i < nvar; i++) {
     if (stmt->is_orig_loop[i]) {
       unsigned q = 0;
       for (unsigned j = 0; j < stmt->trans->nrows; j++) {
@@ -758,7 +758,7 @@ PlutoConstraints **get_stmt_lin_ind_constraints(Stmt *stmt,
     ncols += (npar + 1) * prog->ddg->num_ccs;
   }
 
-  for (int i = 0; i < nvar + 1; i++) {
+  for (unsigned i = 0; i < nvar + 1; i++) {
     orthcst[i] = pluto_constraints_alloc(1, ncols, context);
     orthcst[i]->ncols = ncols;
   }
@@ -799,12 +799,12 @@ PlutoConstraints **get_stmt_lin_ind_constraints(Stmt *stmt,
 
   assert(p == ortho->nrows);
   p = 0;
-  int coeff_offset = npar + 1 + ncols - CST_WIDTH;
+  unsigned coeff_offset = npar + 1 + ncols - CST_WIDTH;
   for (unsigned i = 0; i < ortho->ncols; i++) {
     isl_basic_set *orthcst_i;
 
     unsigned j = 0;
-    for (int q = 0; q < nvar; q++) {
+    for (unsigned q = 0; q < nvar; q++) {
       if (stmt->is_orig_loop[q]) {
         orthcst[p]->val[0][coeff_offset + (stmt->id) * (nvar + 1) + q] =
             ortho->val[j][i];
@@ -851,7 +851,7 @@ PlutoConstraints **get_stmt_lin_ind_constraints(Stmt *stmt,
   }
 
   /* Free the unnecessary ones */
-  for (int i = p; i < nvar + 1; i++) {
+  for (unsigned i = p; i < nvar + 1; i++) {
     pluto_constraints_free(orthcst[i]);
   }
 
@@ -872,9 +872,9 @@ PlutoConstraints **get_stmt_lin_ind_constraints(Stmt *stmt,
 PlutoConstraints *get_non_trivial_sol_constraints(const PlutoProg *prog,
                                                   bool hyp_search_mode) {
   Stmt **stmts = prog->stmts;
-  int nstmts = prog->nstmts;
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+  unsigned nstmts = prog->nstmts;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
@@ -885,18 +885,18 @@ PlutoConstraints *get_non_trivial_sol_constraints(const PlutoProg *prog,
   PlutoConstraints *nzcst = pluto_constraints_alloc(nstmts, ncols, context);
   nzcst->ncols = ncols;
 
-  int coeff_offset = npar + 1 + ncols - CST_WIDTH;
+  unsigned coeff_offset = npar + 1 + ncols - CST_WIDTH;
 
   if (hyp_search_mode == EAGER) {
-    for (int i = 0; i < nstmts; i++) {
+    for (unsigned i = 0; i < nstmts; i++) {
       /* Don't add the constraint if enough solutions have been found */
       if (pluto_stmt_get_num_ind_hyps(stmts[i]) >= stmts[i]->dim_orig) {
         PLUTO_DEBUG_MORE(
             fprintf(stdout, "non-zero cst: skipping stmt %d\n", i));
         continue;
       }
-      int stmt_offset = coeff_offset + i * (nvar + 1);
-      for (int j = 0; j < nvar; j++) {
+      unsigned stmt_offset = coeff_offset + i * (nvar + 1);
+      for (unsigned j = 0; j < nvar; j++) {
         if (stmts[i]->is_orig_loop[j] == 1) {
           nzcst->val[nzcst->nrows][stmt_offset + j] = 1;
         }
@@ -906,15 +906,15 @@ PlutoConstraints *get_non_trivial_sol_constraints(const PlutoProg *prog,
     }
   } else {
     assert(hyp_search_mode == LAZY);
-    for (int i = 0; i < nstmts; i++) {
+    for (unsigned i = 0; i < nstmts; i++) {
       /* Don't add the constraint if enough solutions have been found */
       if (pluto_stmt_get_num_ind_hyps(stmts[i]) >= stmts[i]->dim_orig) {
         PLUTO_DEBUG_MORE(
             fprintf(stdout, "non-zero cst: skipping stmt %d\n", i));
         continue;
       }
-      int stmt_offset = coeff_offset + i * (nvar + 1);
-      for (int j = 0; j < nvar; j++) {
+      unsigned stmt_offset = coeff_offset + i * (nvar + 1);
+      for (unsigned j = 0; j < nvar; j++) {
         if (stmts[i]->is_orig_loop[j] == 1) {
           nzcst->val[0][stmt_offset + j] = 1;
         }
@@ -929,9 +929,9 @@ PlutoConstraints *get_non_trivial_sol_constraints(const PlutoProg *prog,
 
 /// Bounds for Pluto ILP variables.
 PlutoConstraints *get_coeff_bounding_constraints(const PlutoProg *prog) {
-  int npar = prog->npar;
-  int nstmts = prog->nstmts;
-  int nvar = prog->nvar;
+  unsigned npar = prog->npar;
+  unsigned nstmts = prog->nstmts;
+  unsigned nvar = prog->nvar;
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
@@ -950,14 +950,14 @@ PlutoConstraints *get_coeff_bounding_constraints(const PlutoProg *prog) {
     pluto_constraints_add_lb(cst, i, 0);
   }
   /* Lower bound for transformation coefficients (all non-negative) */
-  for (int i = trans_coeff_offset; i < (int)cst->ncols - 1; i++) {
+  for (unsigned i = trans_coeff_offset; i < cst->ncols - 1; i++) {
     PLUTO_DEBUG_MORE(
         printf("Adding lower bound %d for transformation coefficients\n", 0););
     pluto_constraints_add_lb(cst, i, 0);
   }
 
   if (options->coeff_bound != -1) {
-    for (int i = trans_coeff_offset; i < (int)cst->ncols - 1; i++) {
+    for (unsigned i = trans_coeff_offset; i < cst->ncols - 1; i++) {
       PLUTO_DEBUG_MORE(
           printf("Adding upper bound %d for transformation coefficients\n",
                  options->coeff_bound););
@@ -974,7 +974,7 @@ PlutoConstraints *get_coeff_bounding_constraints(const PlutoProg *prog) {
      * loop bounds
      */
     if (ub >= 10) {
-      for (int i = trans_coeff_offset; i < (int)cst->ncols - 1; i++) {
+      for (unsigned i = trans_coeff_offset; i < cst->ncols - 1; i++) {
         PLUTO_DEBUG_MORE(
             printf("Adding upper bound %d for transformation coefficients\n",
                    ub););
@@ -993,7 +993,7 @@ PlutoConstraints *get_coeff_bounding_constraints(const PlutoProg *prog) {
  */
 bool dep_satisfaction_test(Dep *dep, PlutoProg *prog, unsigned level) {
   PlutoConstraints *cst;
-  int j, src_dim, dest_dim, npar;
+  unsigned j, src_dim, dest_dim, npar;
   bool is_empty;
   PlutoContext *context = prog->context;
 
@@ -1053,9 +1053,9 @@ bool dep_satisfaction_test(Dep *dep, PlutoProg *prog, unsigned level) {
 static void pluto_dep_remove_satisfied_instances(Dep *dep, PlutoProg *prog,
                                                  unsigned level) {
   PlutoConstraints *cst;
-  int j, src, dest, src_dim, dest_dim;
+  unsigned j, src, dest, src_dim, dest_dim;
 
-  int npar = prog->npar;
+  unsigned npar = prog->npar;
 
   Stmt **stmts = prog->stmts;
   PlutoContext *context = prog->context;
@@ -1103,8 +1103,8 @@ static void pluto_dep_remove_satisfied_instances(Dep *dep, PlutoProg *prog,
  * A precise dep satisfaction computation.
  * Returns: number of dependences satisfied
  */
-int pluto_compute_dep_satisfaction_precise(PlutoProg *prog) {
-  int i, num_satisfied;
+unsigned pluto_compute_dep_satisfaction_precise(PlutoProg *prog) {
+  unsigned i, num_satisfied;
   PlutoContext *context = prog->context;
 
   PLUTO_DEBUG(printf("[pluto] computing_dep_satisfaction_precise\n"););
@@ -1117,7 +1117,7 @@ int pluto_compute_dep_satisfaction_precise(PlutoProg *prog) {
   num_satisfied = 0;
 
   for (i = 0; i < prog->ndeps; i++) {
-    int level;
+    unsigned level;
     Dep *dep = prog->deps[i];
 
     if (dep->depsat_poly != NULL) {
@@ -1135,7 +1135,7 @@ int pluto_compute_dep_satisfaction_precise(PlutoProg *prog) {
       dep->satvec[level] = pluto_dep_satisfies_instance(dep, prog, level);
       pluto_dep_remove_satisfied_instances(dep, prog, level);
       if (dep->satvec[level]) {
-        dep->satisfaction_level = PLMAX(dep->satisfaction_level, level);
+        dep->satisfaction_level = PLMAX(dep->satisfaction_level, (int)level);
       }
       if (pluto_constraints_is_empty(dep->depsat_poly)) {
         dep->satisfied = true;
@@ -1159,10 +1159,11 @@ int pluto_compute_dep_satisfaction_precise(PlutoProg *prog) {
 static int pluto_dep_satisfies_instance(const Dep *dep, const PlutoProg *prog,
                                         unsigned level) {
   PlutoConstraints *cst;
-  int j, src, dest, src_dim, dest_dim, retval;
+  int retval;
+  unsigned j, src, dest, src_dim, dest_dim;
   PlutoContext *context = prog->context;
 
-  int npar = prog->npar;
+  unsigned npar = prog->npar;
 
   Stmt **stmts = prog->stmts;
 
@@ -1210,10 +1211,10 @@ static int pluto_dep_satisfies_instance(const Dep *dep, const PlutoProg *prog,
 DepDir get_dep_direction(const Dep *dep, const PlutoProg *prog,
                          unsigned level) {
   PlutoConstraints *cst;
-  int j, src, dest;
+  unsigned j, src, dest;
   PlutoContext *context = prog->context;
 
-  int npar = prog->npar;
+  unsigned npar = prog->npar;
   Stmt **stmts = prog->stmts;
 
   src = dep->src;
@@ -1222,8 +1223,8 @@ DepDir get_dep_direction(const Dep *dep, const PlutoProg *prog,
   Stmt *src_stmt = stmts[dep->src];
   Stmt *dest_stmt = stmts[dep->dest];
 
-  int src_dim = src_stmt->dim;
-  int dest_dim = dest_stmt->dim;
+  unsigned src_dim = src_stmt->dim;
+  unsigned dest_dim = dest_stmt->dim;
 
   assert(level < stmts[src]->trans->nrows);
   assert(level < stmts[dest]->trans->nrows);
@@ -1357,9 +1358,11 @@ DepDir get_dep_direction(const Dep *dep, const PlutoProg *prog,
  * solutions of pluto-lp. These matrices are used to construct constraints for
  * scaling MIP */
 void populate_scaling_csr_matrices_for_pluto_program(int ***index,
-                                                     double ***val, int nrows,
+                                                     double ***val,
+                                                     unsigned nrows,
                                                      PlutoProg *prog) {
-  int i, num_ccs, num_rows, stmt_offset, nstmts, cc_id;
+  int num_ccs, cc_id;
+  unsigned i, num_rows, stmt_offset, nstmts;
   Stmt **stmts;
 
   nstmts = prog->nstmts;
@@ -1399,9 +1402,9 @@ void populate_scaling_csr_matrices_for_pluto_program(int ***index,
 
 // Adds a hyperplane for each statement from the ILP solution.
 void pluto_add_hyperplane_from_ilp_solution(int64_t *sol, PlutoProg *prog) {
-  int nvar = prog->nvar;
-  int npar = prog->npar;
-  int nstmts = prog->nstmts;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
+  unsigned nstmts = prog->nstmts;
   Stmt **stmts = prog->stmts;
   PlutoOptions *options = prog->context->options;
 
@@ -1412,15 +1415,15 @@ void pluto_add_hyperplane_from_ilp_solution(int64_t *sol, PlutoProg *prog) {
     coeff_offset += (npar + 1) * prog->ddg->num_ccs;
   }
 
-  for (int j = 0; j < nstmts; j++) {
+  for (unsigned j = 0; j < nstmts; j++) {
     Stmt *stmt = stmts[j];
     pluto_stmt_add_hyperplane(stmt, H_UNKNOWN, stmt->trans->nrows);
-    for (int k = 0; k < nvar; k++) {
+    for (unsigned k = 0; k < nvar; k++) {
       stmt->trans->val[stmt->trans->nrows - 1][k] =
           sol[coeff_offset + j * (nvar + 1) + k];
     }
     /* No parametric shifts */
-    for (int k = nvar; k < nvar + npar; k++) {
+    for (unsigned k = nvar; k < nvar + npar; k++) {
       stmt->trans->val[stmt->trans->nrows - 1][k] = 0;
     }
     /* Constant loop shift */
@@ -1455,8 +1458,8 @@ get_face_with_concurrent_start_for_stmts(PlutoProg *prog,
   PlutoMatrix *conc_start_faces;
   PlutoContext *context = prog->context;
 
-  int npar = prog->npar;
-  int nvar = prog->nvar;
+  unsigned npar = prog->npar;
+  unsigned nvar = prog->nvar;
 
   PlutoConstraints *fcst = get_feautrier_schedule_constraints(prog, stmts);
 
@@ -1480,7 +1483,7 @@ get_face_with_concurrent_start_for_stmts(PlutoProg *prog,
     if (!is_stmt_in_stmt_list(s, stmts))
       continue;
     assert(_s < stmts.size());
-    for (int j = 0; j < nvar; j++) {
+    for (unsigned j = 0; j < nvar; j++) {
       conc_start_faces->val[_s][j] = sol[npar + 1 + s * (nvar + 1) + j];
     }
     conc_start_faces->val[_s][nvar + npar] =
@@ -1504,7 +1507,7 @@ get_face_with_concurrent_start_for_stmts(PlutoProg *prog,
    * FIXME: assuming canonical boundaries */
   for (s = 0; s < stmts.size(); s++) {
     unsigned nz = 0;
-    for (int j = 0; j < nvar; j++) {
+    for (unsigned j = 0; j < nvar; j++) {
       if (conc_start_faces->val[s][j])
         nz++;
     }
@@ -1550,12 +1553,12 @@ get_dep_distance_bounding_constraints_for_scc(int scc_id, PlutoProg *prog) {
   PlutoContext *context = prog->context;
   Dep **deps = prog->deps;
   Stmt **stmts = prog->stmts;
-  for (int i = 0; i < prog->ndeps; i++) {
+  for (unsigned i = 0; i < prog->ndeps; i++) {
     Dep *dep = deps[i];
     if (IS_RAR(dep->type))
       continue;
-    int src_stmt = dep->src;
-    int dest_stmt = dep->dest;
+    unsigned src_stmt = dep->src;
+    unsigned dest_stmt = dep->dest;
     if (stmts[src_stmt]->scc_id != scc_id || stmts[dest_stmt]->scc_id != scc_id)
       continue;
 
@@ -1584,10 +1587,10 @@ get_dep_distance_bounding_constraints_for_scc(int scc_id, PlutoProg *prog) {
 /// of u to be zero if the dependence distance has to be short.
 static PlutoConstraints *
 compute_dep_dist_lb_constraints_for_stencil_check(Dep *dep, PlutoProg *prog) {
-  int src_stmt = dep->src;
-  int dest_stmt = dep->dest;
-  int nvar = prog->nvar;
-  int npar = prog->npar;
+  unsigned src_stmt = dep->src;
+  unsigned dest_stmt = dep->dest;
+  unsigned nvar = prog->nvar;
+  unsigned npar = prog->npar;
   PlutoMatrix *phi = NULL;
   PlutoContext *context = prog->context;
 
@@ -1596,15 +1599,15 @@ compute_dep_dist_lb_constraints_for_stencil_check(Dep *dep, PlutoProg *prog) {
                              context);
     pluto_matrix_set(phi, 0);
 
-    for (int r = 0; r < nvar; r++) {
+    for (unsigned r = 0; r < nvar; r++) {
       /* Source stmt. */
       phi->val[r][npar + 1 + r] = -1;
     }
-    for (int r = nvar; r < 2 * nvar; r++) {
+    for (unsigned r = nvar; r < 2 * nvar; r++) {
       /* Dest stmt. */
       phi->val[r][npar + 1 + (nvar + 1) + (r - nvar)] = 1;
     }
-    for (int r = 2 * nvar; r < 2 * nvar + npar; r++) {
+    for (unsigned r = 2 * nvar; r < 2 * nvar + npar; r++) {
       /* for \vec{u} - parametric bounding function */
       phi->val[r][r - 2 * nvar] = 1;
     }
@@ -1619,15 +1622,15 @@ compute_dep_dist_lb_constraints_for_stencil_check(Dep *dep, PlutoProg *prog) {
                              context);
     pluto_matrix_set(phi, 0);
 
-    for (int r = 0; r < nvar; r++) {
+    for (unsigned r = 0; r < nvar; r++) {
       /* Source stmt. */
       phi->val[r][npar + 1 + r] = -1;
     }
-    for (int r = nvar; r < 2 * nvar; r++) {
+    for (unsigned r = nvar; r < 2 * nvar; r++) {
       /* Dest stmt */
       phi->val[r][npar + 1 + (r - nvar)] = 1;
     }
-    for (int r = 2 * nvar; r < 2 * nvar + npar; r++) {
+    for (unsigned r = 2 * nvar; r < 2 * nvar + npar; r++) {
       /* for u */
       phi->val[r][r - 2 * nvar] = 1;
       /* No parametric shift coefficients */
@@ -1644,18 +1647,18 @@ compute_dep_dist_lb_constraints_for_stencil_check(Dep *dep, PlutoProg *prog) {
   pluto_matrix_free(phi);
 
   // Bring this to global format
-  int src_offset = npar + 1 + src_stmt * (nvar + 1);
-  int dest_offset = npar + 1 + dest_stmt * (nvar + 1);
-  int nstmts = prog->nstmts;
+  unsigned src_offset = npar + 1 + src_stmt * (nvar + 1);
+  unsigned dest_offset = npar + 1 + dest_stmt * (nvar + 1);
+  unsigned nstmts = prog->nstmts;
   PlutoConstraints *bcst_g =
       pluto_constraints_alloc(bounding_func_cst->nrows, CST_WIDTH, context);
 
   for (unsigned k = 0; k < bounding_func_cst->nrows; k++) {
     pluto_constraints_add_constraint(bcst_g, bounding_func_cst->is_eq[k]);
-    for (int j = 0; j < npar + 1; j++) {
+    for (unsigned j = 0; j < npar + 1; j++) {
       bcst_g->val[bcst_g->nrows - 1][j] = bounding_func_cst->val[k][j];
     }
-    for (int j = 0; j < nvar + 1; j++) {
+    for (unsigned j = 0; j < nvar + 1; j++) {
       bcst_g->val[bcst_g->nrows - 1][src_offset + j] =
           bounding_func_cst->val[k][npar + 1 + j];
       if (src_stmt != dest_stmt) {
@@ -1685,12 +1688,12 @@ get_dep_dist_lower_bound_constraints_for_scc(int scc_id, PlutoProg *prog) {
   Dep **deps = prog->deps;
   Stmt **stmts = prog->stmts;
   PlutoConstraints *dist_lb_csts = NULL;
-  for (int i = 0; i < prog->ndeps; i++) {
+  for (unsigned i = 0; i < prog->ndeps; i++) {
     Dep *dep = deps[i];
     if (IS_RAR(dep->type))
       continue;
-    int src_stmt = dep->src;
-    int dest_stmt = dep->dest;
+    unsigned src_stmt = dep->src;
+    unsigned dest_stmt = dep->dest;
     if (stmts[src_stmt]->scc_id != scc_id || stmts[dest_stmt]->scc_id != scc_id)
       continue;
 
@@ -1759,7 +1762,7 @@ bool is_scc_stencil(int scc_id, PlutoProg *prog) {
     coeff_bound_cst->val[coeff_bound_cst->nrows - 1][i] = 1;
   }
 
-  int short_dist_bound = MAX_SHORT_DEP_DISTANCE;
+  unsigned short_dist_bound = MAX_SHORT_DEP_DISTANCE;
   // Upper bound on w for short dependence distance.
   pluto_constraints_add_ub(coeff_bound_cst, npar, short_dist_bound);
   // There is no lower bound on w since it can be negative in case of stencils.
@@ -1772,7 +1775,7 @@ bool is_scc_stencil(int scc_id, PlutoProg *prog) {
   unsigned nvar = prog->nvar;
   for (auto *stmt : stmts) {
     unsigned offset = npar + 1 + stmt->id * (nvar + 1);
-    for (int i = 0; i < prog->nvar; i++) {
+    for (unsigned i = 0; i < prog->nvar; i++) {
       if (conc_start_faces->val[count][i] == 0) {
         orthocst->val[count][offset + i] = 1;
       } else {

@@ -35,14 +35,12 @@
  * Refer to the PACT'14 paper on tiling periodic domains for
  * the formulation
  */
-PlutoConstraints *pluto_find_iss(const PlutoConstraints **doms, int ndoms,
-                                 int npar, PlutoConstraints *indcst) {
-  int i, j, k, ndim;
+PlutoConstraints *pluto_find_iss(const PlutoConstraints **doms, unsigned ndoms,
+                                 unsigned npar, PlutoConstraints *indcst) {
+  unsigned i, j, k, ndim;
 
   if (ndoms == 0)
     return NULL;
-
-  assert(ndoms >= 0);
 
   const PlutoConstraints *dom0 = doms[0];
   PlutoContext *context = dom0->context;
@@ -59,7 +57,7 @@ PlutoConstraints *pluto_find_iss(const PlutoConstraints **doms, int ndoms,
    * m = bound on distance from mid-point
    *
    * */
-  int iss_cst_width = 2 + ndim + npar + 1 + 1;
+  unsigned iss_cst_width = 2 + ndim + npar + 1 + 1;
   PlutoConstraints *cst = pluto_constraints_alloc(10, iss_cst_width, context);
 
   for (k = 0; k < ndoms; k++) {
@@ -176,13 +174,13 @@ PlutoConstraints *pluto_find_iss(const PlutoConstraints **doms, int ndoms,
   }
 }
 
-static int is_long_bidirectional_dep(const Dep *dep, int dim, int npar) {
+static int is_long_bidirectional_dep(const Dep *dep, unsigned dim,
+                                     unsigned npar) {
   assert(dep->src == dep->dest);
 
-  int ndim = (dep->dpolytope->ncols - 1 - npar) / 2;
+  unsigned ndim = (dep->dpolytope->ncols - 1 - npar) / 2;
 
-  assert(dim >= 0);
-  assert(dim <= ndim - 1);
+  assert(dim < ndim);
 
   PlutoConstraints *dpolyc = pluto_constraints_dup(dep->dpolytope);
   /* Add new variable: t = i' - i  */
@@ -207,9 +205,10 @@ static int is_long_bidirectional_dep(const Dep *dep, int dim, int npar) {
  * Update dependences after ISS
  */
 static void pluto_update_deps_after_iss(PlutoProg *prog,
-                                        PlutoConstraints **cuts, int num_cuts,
-                                        int iss_stmt_id, int base_stmt_id) {
-  int i, k, s, t, num_iss_deps;
+                                        PlutoConstraints **cuts,
+                                        unsigned num_cuts, int iss_stmt_id,
+                                        unsigned base_stmt_id) {
+  unsigned i, k, s, t, num_iss_deps;
 
   Dep **iss_deps = NULL;
   num_iss_deps = 0;
@@ -218,7 +217,7 @@ static void pluto_update_deps_after_iss(PlutoProg *prog,
     return;
 
   for (i = 0; i < prog->ndeps; i++) {
-    int num_s_cuts, num_d_cuts;
+    unsigned num_s_cuts, num_d_cuts;
 
     Dep *dep = prog->deps[i];
 
@@ -294,11 +293,11 @@ static void pluto_update_deps_after_iss(PlutoProg *prog,
 /*
  * Perform Index Set Splitting: add new statements to the end
  */
-void pluto_iss(Stmt *stmt, PlutoConstraints **cuts, int num_cuts,
+void pluto_iss(Stmt *stmt, PlutoConstraints **cuts, unsigned num_cuts,
                PlutoProg *prog) {
-  int i;
+  unsigned i;
 
-  int prev_num_stmts = prog->nstmts;
+  unsigned prev_num_stmts = prog->nstmts;
   PlutoContext *context = prog->context;
 
   PLUTO_MESSAGE(printf("[iss] Splitting S%d into %d statements\n", stmt->id + 1,
@@ -317,9 +316,9 @@ void pluto_iss(Stmt *stmt, PlutoConstraints **cuts, int num_cuts,
  * Index set splitting based on near mid-point cutting of dependences
  */
 void pluto_iss_dep(PlutoProg *prog) {
-  int ndeps = prog->ndeps;
-  int npar = prog->npar;
-  int i, j;
+  unsigned ndeps = prog->ndeps;
+  unsigned npar = prog->npar;
+  unsigned i, j;
   PlutoContext *context = prog->context;
 
   if (prog->nstmts == 0)
@@ -342,7 +341,7 @@ void pluto_iss_dep(PlutoProg *prog) {
   if (ndeps == 0)
     return;
 
-  int ndim = prog->stmts[0]->dim;
+  unsigned ndim = prog->stmts[0]->dim;
 
   int is_long[prog->ndeps][ndim];
   int num_long_deps[ndim];
@@ -352,7 +351,7 @@ void pluto_iss_dep(PlutoProg *prog) {
   for (i = 0; i < ndeps; i++) {
     if (prog->deps[i]->src != prog->deps[i]->dest)
       continue;
-    int ndim = (prog->deps[i]->dpolytope->ncols - 1 - npar) / 2;
+    unsigned ndim = (prog->deps[i]->dpolytope->ncols - 1 - npar) / 2;
     for (j = 0; j < ndim; j++) {
       is_long[i][j] = is_long_bidirectional_dep(prog->deps[i], j, npar);
       num_long_deps[j] += is_long[i][j];
@@ -375,7 +374,7 @@ void pluto_iss_dep(PlutoProg *prog) {
   }
 
   for (j = 0; j < ndim; j++) {
-    int q = 0;
+    unsigned q = 0;
     for (i = 0; i < ndeps; i++) {
       if (prog->deps[i]->src != prog->deps[i]->dest)
         continue;
@@ -386,7 +385,7 @@ void pluto_iss_dep(PlutoProg *prog) {
     }
   }
 
-  int num_cuts;
+  unsigned num_cuts;
 
   PlutoConstraints **cuts = NULL;
   num_cuts = 0;
@@ -428,7 +427,7 @@ void pluto_iss_dep(PlutoProg *prog) {
   }
 
   if (num_cuts >= 2) {
-    int nstmts = prog->nstmts;
+    unsigned nstmts = prog->nstmts;
     /* Split the old statements */
     for (i = 0; i < nstmts; i++) {
       pluto_iss(prog->stmts[i], cuts, num_cuts, prog);
