@@ -11,11 +11,12 @@
  *
  */
 #include <assert.h>
-#include <math.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "constraints.h"
 #include "isl_support.h"
@@ -25,115 +26,21 @@
 #include "pluto/pluto.h"
 #include "program.h"
 
-PlutoConstraints **get_lin_ind_constraints(PlutoMatrix *mat, int *orthonum) {
-  int i, j, k;
-  PlutoConstraints **orthcst;
-  isl_ctx *ctx;
-  isl_mat *h;
-
-  assert(mat != NULL);
-
-  int ndim = mat->ncols;
-
-  ctx = isl_ctx_alloc();
-  assert(ctx);
-
-  h = isl_mat_alloc(ctx, mat->nrows, ndim);
-
-  for (i = 0; i < mat->ncols; i++) {
-    for (j = 0; j < mat->nrows; j++) {
-      h = isl_mat_set_element_si(h, j, i, mat->val[j][i]);
-    }
-  }
-
-  h = isl_mat_right_kernel(h);
-
-  PlutoMatrix *ortho = pluto_matrix_from_isl_mat(h, mat->context);
-
-  isl_mat_free(h);
-
-  orthcst =
-      (PlutoConstraints **)malloc((ndim + 1) * sizeof(PlutoConstraints *));
-
-  for (i = 0; i < ndim + 1; i++) {
-    orthcst[i] = pluto_constraints_alloc(1, ndim + 1, mat->context);
-    orthcst[i]->ncols = ndim + 1;
-  }
-
-  /* All non-negative orthant only */
-  /* An optimized version where the constraints are added as
-   * c_1 >= 0, c_2 >= 0, ..., c_n >= 0, c_1+c_2+..+c_n >= 1
-   *
-   * basically only look in the orthogonal space where everything is
-   * non-negative
-   */
-
-  /* Normalize ortho first */
-  for (j = 0; j < ortho->ncols; j++) {
-    if (ortho->val[0][j] == 0)
-      continue;
-    int64_t colgcd = labs(ortho->val[0][j]);
-    for (i = 1; i < ortho->nrows; i++) {
-      if (ortho->val[i][j] == 0)
-        break;
-      colgcd = gcd(colgcd, labs(ortho->val[i][j]));
-    }
-    if (i == ortho->nrows) {
-      if (colgcd > 1) {
-        for (k = 0; k < ortho->nrows; k++) {
-          ortho->val[k][j] /= colgcd;
-        }
-      }
-    }
-  }
-
-  for (i = 0; i < ortho->ncols; i++) {
-    for (j = 0; j < ndim; j++) {
-      orthcst[i]->val[0][j] = ortho->val[j][i];
-    }
-    orthcst[i]->nrows = 1;
-    orthcst[i]->val[0][ndim] = -1;
-    orthcst[i]->val[0][ndim] = 0;
-  }
-
-  if (ortho->ncols >= 1) {
-    /* Sum of all of the above is the last constraint */
-    for (j = 0; j < ndim + 1; j++) {
-      for (i = 0; i < ortho->ncols; i++) {
-        orthcst[ortho->ncols]->val[0][j] += orthcst[i]->val[0][j];
-      }
-    }
-    orthcst[ortho->ncols]->nrows = 1;
-    orthcst[ortho->ncols]->val[0][ndim] = -1;
-    *orthonum = ortho->ncols + 1;
-  } else
-    *orthonum = 0;
-
-  /* Free the unnecessary ones */
-  for (i = *orthonum; i < ndim + 1; i++) {
-    pluto_constraints_free(orthcst[i]);
-  }
-
-  pluto_matrix_free(ortho);
-  isl_ctx_free(ctx);
-
-  return orthcst;
-}
+#include "isl/ctx.h"
+#include "isl/mat.h"
 
 /*
- * Index Set Splitting for close-to mid-point cutting
+ * Index Set Splitting for close-to-mid-point cutting
  *
- * Refer to PACT'14 paper on tiling periodic domains for
+ * Refer to the PACT'14 paper on tiling periodic domains for
  * the formulation
  */
-PlutoConstraints *pluto_find_iss(const PlutoConstraints **doms, int ndoms,
-                                 int npar, PlutoConstraints *indcst) {
-  int i, j, k, ndim;
+PlutoConstraints *pluto_find_iss(const PlutoConstraints **doms, unsigned ndoms,
+                                 unsigned npar, PlutoConstraints *indcst) {
+  unsigned i, j, k, ndim;
 
   if (ndoms == 0)
     return NULL;
-
-  assert(ndoms >= 0);
 
   const PlutoConstraints *dom0 = doms[0];
   PlutoContext *context = dom0->context;
@@ -150,7 +57,7 @@ PlutoConstraints *pluto_find_iss(const PlutoConstraints **doms, int ndoms,
    * m = bound on distance from mid-point
    *
    * */
-  int iss_cst_width = 2 + ndim + npar + 1 + 1;
+  unsigned iss_cst_width = 2 + ndim + npar + 1 + 1;
   PlutoConstraints *cst = pluto_constraints_alloc(10, iss_cst_width, context);
 
   for (k = 0; k < ndoms; k++) {
@@ -215,7 +122,7 @@ PlutoConstraints *pluto_find_iss(const PlutoConstraints **doms, int ndoms,
   }
   cst->val[cst->nrows - 1][1] = 1;
 
-  /* Avoid trivial zero solution of h */
+  /* Avoid the trivial zero solution for h */
   PlutoConstraints *nz = pluto_constraints_alloc(1, iss_cst_width, context);
   nz->nrows = 1;
   for (j = 0; j < ndim; j++) {
@@ -262,18 +169,18 @@ PlutoConstraints *pluto_find_iss(const PlutoConstraints **doms, int ndoms,
     free(sol);
     return h;
   } else {
-    PLUTO_MESSAGE(printf("[iss] No solution to close to mid-point cut)\n"););
+    PLUTO_MESSAGE(printf("[iss] No solution for close-to-mid-point cut\n"););
     return NULL;
   }
 }
 
-int is_long_bidirectional_dep(const Dep *dep, int dim, int npar) {
+static int is_long_bidirectional_dep(const Dep *dep, unsigned dim,
+                                     unsigned npar) {
   assert(dep->src == dep->dest);
 
-  int ndim = (dep->dpolytope->ncols - 1 - npar) / 2;
+  unsigned ndim = (dep->dpolytope->ncols - 1 - npar) / 2;
 
-  assert(dim >= 0);
-  assert(dim <= ndim - 1);
+  assert(dim < ndim);
 
   PlutoConstraints *dpolyc = pluto_constraints_dup(dep->dpolytope);
   /* Add new variable: t = i' - i  */
@@ -297,10 +204,11 @@ int is_long_bidirectional_dep(const Dep *dep, int dim, int npar) {
 /*
  * Update dependences after ISS
  */
-void pluto_update_deps_after_iss(PlutoProg *prog, PlutoConstraints **cuts,
-                                 int num_cuts, int iss_stmt_id,
-                                 int base_stmt_id) {
-  int i, k, s, t, num_iss_deps;
+static void pluto_update_deps_after_iss(PlutoProg *prog,
+                                        PlutoConstraints **cuts,
+                                        unsigned num_cuts, int iss_stmt_id,
+                                        unsigned base_stmt_id) {
+  unsigned i, k, s, t, num_iss_deps;
 
   Dep **iss_deps = NULL;
   num_iss_deps = 0;
@@ -309,7 +217,7 @@ void pluto_update_deps_after_iss(PlutoProg *prog, PlutoConstraints **cuts,
     return;
 
   for (i = 0; i < prog->ndeps; i++) {
-    int num_s_cuts, num_d_cuts;
+    unsigned num_s_cuts, num_d_cuts;
 
     Dep *dep = prog->deps[i];
 
@@ -377,22 +285,19 @@ void pluto_update_deps_after_iss(PlutoProg *prog, PlutoConstraints **cuts,
     pluto_dep_free(dep);
   }
 
-  if (num_iss_deps >= 1) {
-    free(prog->deps);
-
-    prog->deps = iss_deps;
-    prog->ndeps = num_iss_deps;
-  }
+  free(prog->deps);
+  prog->deps = iss_deps;
+  prog->ndeps = num_iss_deps;
 }
 
 /*
  * Perform Index Set Splitting: add new statements to the end
  */
-void pluto_iss(Stmt *stmt, PlutoConstraints **cuts, int num_cuts,
+void pluto_iss(Stmt *stmt, PlutoConstraints **cuts, unsigned num_cuts,
                PlutoProg *prog) {
-  int i;
+  unsigned i;
 
-  int prev_num_stmts = prog->nstmts;
+  unsigned prev_num_stmts = prog->nstmts;
   PlutoContext *context = prog->context;
 
   PLUTO_MESSAGE(printf("[iss] Splitting S%d into %d statements\n", stmt->id + 1,
@@ -411,15 +316,15 @@ void pluto_iss(Stmt *stmt, PlutoConstraints **cuts, int num_cuts,
  * Index set splitting based on near mid-point cutting of dependences
  */
 void pluto_iss_dep(PlutoProg *prog) {
-  int ndeps = prog->ndeps;
-  int npar = prog->npar;
-  int i, j;
+  unsigned ndeps = prog->ndeps;
+  unsigned npar = prog->npar;
+  unsigned i, j;
   PlutoContext *context = prog->context;
 
   if (prog->nstmts == 0)
     return;
 
-  /* TEMP restriction: all statements should have same dimensionality
+  /* TEMP restriction: all statements should have the same dimensionality
    * and should be fused till the innermost level
    * TODO: change this to ISS for every statement with long self dependences
    * (potentially transitive)
@@ -436,7 +341,7 @@ void pluto_iss_dep(PlutoProg *prog) {
   if (ndeps == 0)
     return;
 
-  int ndim = prog->stmts[0]->dim;
+  unsigned ndim = prog->stmts[0]->dim;
 
   int is_long[prog->ndeps][ndim];
   int num_long_deps[ndim];
@@ -446,7 +351,7 @@ void pluto_iss_dep(PlutoProg *prog) {
   for (i = 0; i < ndeps; i++) {
     if (prog->deps[i]->src != prog->deps[i]->dest)
       continue;
-    int ndim = (prog->deps[i]->dpolytope->ncols - 1 - npar) / 2;
+    unsigned ndim = (prog->deps[i]->dpolytope->ncols - 1 - npar) / 2;
     for (j = 0; j < ndim; j++) {
       is_long[i][j] = is_long_bidirectional_dep(prog->deps[i], j, npar);
       num_long_deps[j] += is_long[i][j];
@@ -469,7 +374,7 @@ void pluto_iss_dep(PlutoProg *prog) {
   }
 
   for (j = 0; j < ndim; j++) {
-    int q = 0;
+    unsigned q = 0;
     for (i = 0; i < ndeps; i++) {
       if (prog->deps[i]->src != prog->deps[i]->dest)
         continue;
@@ -480,7 +385,7 @@ void pluto_iss_dep(PlutoProg *prog) {
     }
   }
 
-  int num_cuts;
+  unsigned num_cuts;
 
   PlutoConstraints **cuts = NULL;
   num_cuts = 0;
@@ -504,12 +409,16 @@ void pluto_iss_dep(PlutoProg *prog) {
       } else if (num_cuts <= 2) {
         cuts = (PlutoConstraints **)realloc(
             cuts, 2 * num_cuts * sizeof(PlutoConstraints *));
-        for (i = 0; i < num_cuts; i++) {
-          cuts[num_cuts + i] = pluto_constraints_dup(cuts[i]);
-          pluto_constraints_add(cuts[i], negh);
-          pluto_constraints_add(cuts[num_cuts + i], posh);
+        for (j = 0; j < num_cuts; j++) {
+          cuts[num_cuts + j] = pluto_constraints_dup(cuts[j]);
+          pluto_constraints_add(cuts[j], negh);
+          pluto_constraints_add(cuts[num_cuts + j], posh);
         }
         num_cuts *= 2;
+        pluto_constraints_free(negh);
+        pluto_constraints_free(posh);
+      } else {
+        /* At most two dimensions are cut */
         pluto_constraints_free(negh);
         pluto_constraints_free(posh);
       }
@@ -518,7 +427,7 @@ void pluto_iss_dep(PlutoProg *prog) {
   }
 
   if (num_cuts >= 2) {
-    int nstmts = prog->nstmts;
+    unsigned nstmts = prog->nstmts;
     /* Split the old statements */
     for (i = 0; i < nstmts; i++) {
       pluto_iss(prog->stmts[i], cuts, num_cuts, prog);
@@ -539,6 +448,6 @@ void pluto_iss_dep(PlutoProg *prog) {
   }
   free(long_dep_doms);
 
-  IF_DEBUG(printf("After ISS\n"));
-  IF_DEBUG(pluto_prog_print(stdout, prog));
+  PLUTO_DEBUG(printf("After ISS\n"));
+  PLUTO_DEBUG(pluto_prog_print(stdout, prog));
 }

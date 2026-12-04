@@ -40,7 +40,7 @@ enum fusionType {
   /* Fuses SCCs only if fusion does not result in loss of parallelism. */
   kTypedFuse,
 
-  /* Typed fuse at outer levels, Max fuse at inner levels. */
+  /* Typed fuse at outer levels, max fuse at inner levels. */
   kHybridFuse
 };
 typedef enum fusionType FusionType;
@@ -61,7 +61,7 @@ struct plutoOptions {
    * program. */
   int per_cc_obj;
 
-  /* Extract scop information from libpet*/
+  /* Extract scop information from libpet */
   int pet;
 
   /* Dynamic scheduling using Synthesized Runtime Interface. */
@@ -102,13 +102,13 @@ struct plutoOptions {
   /* consider RAR dependences */
   int rar;
 
-  /* Decides the fusion algorithm (MAXIMAL_FUSE, NO_FUSE, or SMART_FUSE) */
+  /* Decides the fusion algorithm */
   FusionType fuse;
 
   /* For experimental purposes with dfp */
   int delayed_cut;
 
-  /* Tyepd fuse at outer levels, max fuse at inner levels */
+  /* Typed fuse at outer levels, max fuse at inner levels */
   int hybridcut;
 
   /* for debugging - print default cloog-style total */
@@ -227,8 +227,8 @@ struct plutoOptions {
   /* Use LP solutions to colour SCCs */
   int lpcolour;
 
-  /* Cluster the statements of the SCC. Currently supported with DFP based
-   * approach only */
+  /* Cluster the statements of the SCC. Currently supported only with the
+   * DFP-based approach. */
   int scc_cluster;
 
   /* Index set splitting */
@@ -256,7 +256,7 @@ PlutoContext *pluto_context_alloc();
 void pluto_context_free(PlutoContext *context);
 
 /// Run the Pluto transformation algorithm on the provided domains and
-/// dependences. Read and writes accesses can be optionally provided (NULL
+/// dependences. Read and write accesses can be optionally provided (NULL
 /// otherwise); if they are provided, they are exploited for certain late
 /// transformations (for intra-tile optimization in particular). Returns the
 /// schedules as an isl_union_map, ownership of which is with the caller.
@@ -267,7 +267,7 @@ __isl_give isl_union_map *pluto_transform(__isl_take isl_union_set *domains,
                                           PlutoContext *context);
 
 /// Use the Pluto transformation algorithm on the domains cum schedules provided
-/// in `schedules' and with the read and writes access relations provided in
+/// in `schedules' and with the read and write access relations provided in
 /// `reads' and `writes' respectively. Returns the schedules as an
 /// isl_union_map, ownership of which is with the caller. Note that the returned
 /// schedules encode both the mapping and the set information.
@@ -278,7 +278,7 @@ __isl_give isl_union_map *pluto_schedule(__isl_take isl_union_map *schedules,
 
 /*
  * Structure to hold iterator remapping information ---
- * consists of number of statements, remapping matrix and divs.
+ * consists of the number of statements, the remapping matrices, and the divs.
  */
 struct remapping {
   unsigned nstmts;
@@ -288,7 +288,7 @@ struct remapping {
 typedef struct remapping Remapping;
 
 // This function is a HACK. The reason this exists is to allow for easy FFI
-// between PolyMage and Pluto. Sending isl objects between PyIsl to libpluto is
+// between PolyMage and Pluto. Sending isl objects from PyIsl to libpluto is
 // hard (because PyIsl does not seem to have a way to access the underlying C
 // object pointer). Hence, the solution is to convert everything to strings,
 // and return the generated schedule as a string as well, which is then

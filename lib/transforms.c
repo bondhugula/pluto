@@ -10,6 +10,10 @@
  *
  */
 #include <assert.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "transforms.h"
 
@@ -20,7 +24,8 @@
 #include "program.h"
 
 /// Sink statement (domain); depth: 0-indexed.
-void pluto_sink_statement(Stmt *stmt, int depth, int val, PlutoProg *prog) {
+void pluto_sink_statement(Stmt *stmt, unsigned depth, int val,
+                          PlutoProg *prog) {
   assert(stmt->dim == stmt->domain->ncols - prog->npar - 1);
 
   char iter[13];
@@ -32,32 +37,8 @@ void pluto_sink_statement(Stmt *stmt, int depth, int val, PlutoProg *prog) {
   stmt->is_orig_loop[depth] = false;
 }
 
-/// Stripmine 'dim'th time dimension of stmt by stripmine factor; use
-/// 'supernode' as the name of the supernode in the domain.
-void pluto_stripmine(Stmt *stmt, int dim, int factor, char *supernode,
-                     PlutoProg *prog) {
-  pluto_stmt_add_dim(stmt, 0, dim, supernode, H_TILE_SPACE_LOOP, prog);
-
-  PlutoConstraints *domain = stmt->domain;
-
-  pluto_constraints_add_inequality(domain);
-  domain->val[domain->nrows - 1][0] = -factor;
-  assert(stmt->trans->ncols == domain->ncols);
-  for (int i = 1; i < (int)stmt->trans->ncols - 1; i++) {
-    domain->val[domain->nrows - 1][i] = stmt->trans->val[dim + 1][i];
-  }
-
-  pluto_constraints_add_inequality(domain);
-  domain->val[domain->nrows - 1][0] = factor;
-  assert(stmt->trans->ncols == domain->ncols);
-  for (int i = 1; i < (int)stmt->trans->ncols - 1; i++) {
-    domain->val[domain->nrows - 1][i] = -stmt->trans->val[dim + 1][i];
-  }
-  domain->val[domain->nrows - 1][stmt->trans->ncols] += factor;
-}
-
 /// Interchange loops for a stmt.
-void pluto_stmt_loop_interchange(Stmt *stmt, int level1, int level2) {
+void pluto_stmt_loop_interchange(Stmt *stmt, unsigned level1, unsigned level2) {
   for (unsigned j = 0; j < stmt->trans->ncols; j++) {
     int64_t tmp = stmt->trans->val[level1][j];
     stmt->trans->val[level1][j] = stmt->trans->val[level2][j];
@@ -65,27 +46,10 @@ void pluto_stmt_loop_interchange(Stmt *stmt, int level1, int level2) {
   }
 }
 
-void pluto_interchange(PlutoProg *prog, int level1, int level2) {
-  Stmt **stmts = prog->stmts;
-  int nstmts = prog->nstmts;
-
-  for (int k = 0; k < nstmts; k++) {
-    pluto_stmt_loop_interchange(stmts[k], level1, level2);
-  }
-
-  HyperplaneProperties hTmp = prog->hProps[level1];
-  prog->hProps[level1] = prog->hProps[level2];
-  prog->hProps[level2] = hTmp;
-}
-
 void pluto_sink_transformation(Stmt *stmt, unsigned pos) {
-  int npar = stmt->domain->ncols - stmt->dim - 1;
-
-  assert(pos <= stmt->trans->nrows);
-  assert(stmt->dim + npar + 1 == stmt->domain->ncols);
-
   /* Stmt should always have a transformation */
   assert(stmt->trans != NULL);
+  assert(pos <= stmt->trans->nrows);
 
   pluto_matrix_add_row(stmt->trans, pos);
 
@@ -98,11 +62,12 @@ void pluto_sink_transformation(Stmt *stmt, unsigned pos) {
 }
 
 /// Make loop the innermost loop; all loops below move up by one. If the loop
-/// nest is tiled, then the loop can be  moved acorss scalar hyperplanes
+/// nest is tiled, then the loop can be moved across scalar hyperplanes
 /// in the innermost permutable band by setting the boolean variable
 /// move_across_scalar_hyperplanes in the caller. The maximum depth to which a
-/// loop can be moved is given by last_level, which is set to the last level in
-/// the band containing the loop, in case of a tiled loop nest.
+/// loop can be moved is given by last_level (exclusive), which is set to one
+/// past the last level in the band containing the loop, in case of a tiled loop
+/// nest.
 void pluto_make_innermost_loop(Ploop *loop, unsigned last_level,
                                bool move_across_scalar_hyperplanes,
                                PlutoProg *prog) {

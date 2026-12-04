@@ -1,5 +1,5 @@
 /*
- * Pluto: An automatic parallelier and locality optimizer
+ * Pluto: An automatic parallelizer and locality optimizer
  *
  * Copyright (C) 2007 Uday Bondhugula
  *
@@ -21,20 +21,16 @@ typedef struct plutoContext PlutoContext;
 extern "C" {
 #endif
 
-int getDeepestNonScalarLoop(PlutoProg *prog);
-int pluto_pre_vectorize_band(Band *band, int num_tiling_levels,
-                             PlutoProg *prog);
-int pluto_detect_mark_register_tile_loops(PlutoProg *prog);
-
 int gen_reg_tile_file(PlutoProg *prog);
 
 int pluto_loop_is_vectorizable(Ploop *loop, PlutoProg *prog);
 Band **get_per_stmt_band(Band *band, unsigned *nstmt_bands);
 
 Band **fuse_per_stmt_bands(Band **per_stmt_bands, unsigned nbands,
-                           int num_tiled_levels, unsigned *num_fused_bands,
+                           unsigned num_tiled_levels, unsigned *num_fused_bands,
                            PlutoContext *context);
-Ploop *get_best_vectorizable_loop(Ploop **loops, int nloops, PlutoProg *prog);
+Ploop *get_best_vectorizable_loop(Ploop **loops, unsigned nloops,
+                                  PlutoProg *prog);
 unsigned get_dimensional_reuse(Ploop *loop);
 #if defined(__cplusplus)
 }

@@ -10,7 +10,8 @@
  *
  */
 #include <assert.h>
-#include <math.h>
+#include <gmp.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,7 +23,10 @@
 #include "pluto/matrix.h"
 
 #include "isl/aff.h"
+#include "isl/ctx.h"
 #include "isl/map.h"
+#include "isl/mat.h"
+#include "isl/set.h"
 #include "isl/space.h"
 #include "isl/val.h"
 #include "isl/val_gmp.h"
@@ -79,8 +83,7 @@ isl_stat isl_aff_to_pluto_func(__isl_take isl_set *set, __isl_take isl_aff *aff,
     isl_val_free(v);
   }
 
-  // FIXME: fix this bug from the ugly use of i in the second loop nest and
-  // later.
+  // 'i' is the column; it continues through the parameters to the constant.
   int i;
   for (i = 0; i < isl_aff_dim(aff, isl_dim_in); i++) {
     isl_val *v = isl_aff_get_coefficient_val(aff, isl_dim_in, i);
@@ -108,7 +111,7 @@ static int mpz_fits_ll(mpz_t z) {
 
   mpz_t tmp;
   mpz_init(tmp);
-  /* tmp = (upper bits of r) */
+  /* tmp = (upper bits of z) */
   if (mpz_sgn(z) > 0) {
     mpz_tdiv_q_2exp(tmp, z, 63);
   } else {
@@ -130,8 +133,6 @@ long long isl_val_get_num_ll(__isl_keep isl_val *v) {
   int sign;
   long long result;
 
-  mpz_init(tmp);
-
   if (!v)
     return 0;
   if (!isl_val_is_rat(v))
@@ -142,17 +143,17 @@ long long isl_val_get_num_ll(__isl_keep isl_val *v) {
   isl_val_get_num_gmp(v, z);
 
   if (!mpz_fits_ll(z)) {
-    printf("[pluto_math_support] numerator too large; returning "
+    printf("[pluto] numerator too large; returning "
            "largest/smallest signed 64-bit number\n");
     sign = mpz_sgn(z);
     mpz_clear(z);
 
-    /* 2^63-1 is the largest positive signed number for 64-bit */
-    /* -2^63 is the largest negative signed number for 64-bit */
-    return sign ? (long long)((1ULL << 63) - 1) : (long long)((1ULL << 63));
+    /* 2^63-1 is the largest signed 64-bit number and -2^63 the smallest. */
+    return sign > 0 ? LLONG_MAX : LLONG_MIN;
   }
 
-  /* tmp = (lower 64 bits of r) */
+  /* tmp = (lower 64 bits of z) */
+  mpz_init(tmp);
   mpz_mod_2exp(tmp, z, 64);
   mpz_clear(z);
 
@@ -196,7 +197,8 @@ static __isl_give isl_map *map_project_onto_out_dim(__isl_take isl_map *map,
 
 /* Is "map" single-valued along its output dimension at "pos"?
  */
-isl_bool pluto_isl_map_dim_is_single_valued(__isl_keep isl_map *map, int pos) {
+isl_bool pluto_isl_map_dim_is_single_valued(__isl_keep isl_map *map,
+                                            unsigned pos) {
   isl_map *proj = map_project_onto_out_dim(isl_map_copy(map), pos);
   isl_bool sv = isl_map_is_single_valued(proj);
   isl_map_free(proj);
@@ -209,7 +211,7 @@ isl_bool pluto_isl_map_dim_is_single_valued(__isl_keep isl_map *map, int pos) {
  * dimension.
  */
 __isl_give isl_pw_aff *pluto_isl_pw_aff_from_map_dim(__isl_keep isl_map *map,
-                                                     int pos) {
+                                                     unsigned pos) {
   isl_map *proj = map_project_onto_out_dim(isl_map_copy(map), pos);
   isl_pw_multi_aff *pma = isl_pw_multi_aff_from_map(proj);
   isl_pw_aff *pa = isl_pw_multi_aff_get_at(pma, 0);

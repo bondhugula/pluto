@@ -10,6 +10,7 @@
  *
  */
 #include <assert.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -20,7 +21,7 @@
 #include "pluto/pluto.h"
 
 /* Allocate a graph */
-Graph *graph_alloc(int nVertices, PlutoContext *context) {
+Graph *graph_alloc(unsigned nVertices, PlutoContext *context) {
   assert(context && "null context");
 
   Graph *g = (Graph *)malloc(sizeof(Graph));
@@ -29,7 +30,7 @@ Graph *graph_alloc(int nVertices, PlutoContext *context) {
   g->nVertices = nVertices;
 
   g->vertices = (Vertex *)malloc(nVertices * sizeof(Vertex));
-  for (int i = 0; i < nVertices; i++) {
+  for (unsigned i = 0; i < nVertices; i++) {
     g->vertices[i].id = i;
   }
 
@@ -37,10 +38,10 @@ Graph *graph_alloc(int nVertices, PlutoContext *context) {
   g->adj->nrows = nVertices;
   g->adj->ncols = nVertices;
 
-  for (int i = 0; i < nVertices; i++) {
+  for (unsigned i = 0; i < nVertices; i++) {
     g->vertices[i].vn = -1;
     g->vertices[i].fn = -1;
-    for (int j = 0; j < nVertices; j++)
+    for (unsigned j = 0; j < nVertices; j++)
       g->adj->val[i][j] = 0;
   }
 
@@ -62,18 +63,18 @@ void graph_print_sccs(Graph *g) {
   assert(g->num_sccs != -1);
 
   for (int i = 0; i < g->num_sccs; i++) {
-    IF_DEBUG(printf("\tSCC %d: size: %d: max stmt dim: %d\n", g->sccs[i].id,
-                    g->sccs[i].size, g->sccs[i].max_dim));
+    PLUTO_DEBUG(printf("\tSCC %d: size: %d: max stmt dim: %d\n", g->sccs[i].id,
+                       g->sccs[i].size, g->sccs[i].max_dim));
   }
 }
 
-/* Return transpose of a graph G
- * G^T has an edge b/w u and v  iff G has an edge b/w v and u */
+/* Return the transpose of a graph G.
+ * G^T has an edge from u to v iff G has an edge from v to u. */
 Graph *graph_transpose(Graph *g) {
   Graph *gT = graph_alloc(g->nVertices, g->context);
 
-  for (int i = 0; i < g->nVertices; i++) {
-    for (int j = 0; j < g->nVertices; j++) {
+  for (unsigned i = 0; i < g->nVertices; i++) {
+    for (unsigned j = 0; j < g->nVertices; j++) {
       gT->adj->val[j][i] = g->adj->val[i][j];
     }
 
@@ -86,7 +87,7 @@ Graph *graph_transpose(Graph *g) {
 /* Returns an undirected graph corresponding to the input directed graph */
 /* This is used to find the connected components in the graph */
 Graph *get_undirected_graph(const Graph *g) {
-  int i, j;
+  unsigned i, j;
   Graph *gU;
   gU = graph_alloc(g->nVertices, g->context);
   for (i = 0; i < g->nVertices; i++) {
@@ -99,12 +100,14 @@ Graph *get_undirected_graph(const Graph *g) {
   return gU;
 }
 
-/// Compute the transitive closure of the graph using Floyd-Warshall algorithm.
+/// Compute the transitive closure of the graph using the Floyd-Warshall
+/// algorithm.
 void compute_transitive_closure(Graph *g) {
-  int i, j, k;
-  for (i = 0; i < g->nVertices; i++) {
-    for (j = 0; j < g->nVertices; j++) {
-      for (k = 0; k < g->nVertices; k++) {
+  unsigned i, j, k;
+  /* The intermediate vertex has to be the outermost loop. */
+  for (k = 0; k < g->nVertices; k++) {
+    for (i = 0; i < g->nVertices; i++) {
+      for (j = 0; j < g->nVertices; j++) {
         g->adj->val[i][j] =
             ((g->adj->val[i][j]) || (g->adj->val[i][k] && g->adj->val[k][j]));
       }
@@ -114,7 +117,7 @@ void compute_transitive_closure(Graph *g) {
 
 /* Depth first search from a given vertex */
 void dfs_vertex(Graph *g, Vertex *v, int *time) {
-  int j;
+  unsigned j;
 
   *time = *time + 1;
   v->vn = *time;
@@ -134,7 +137,7 @@ void dfs_vertex(Graph *g, Vertex *v, int *time) {
 
 /* Depth first search */
 void dfs(Graph *g) {
-  int i;
+  unsigned i;
   int time = 0;
 
   for (i = 0; i < g->nVertices; i++) {
@@ -165,13 +168,14 @@ static int compar(const void *e1, const void *e2) {
 
 /*
  * Depth first search in the descending order of finish
- * times of previous dfs - used to compute SCCs
+ * times of the previous DFS - used to compute SCCs
  *
  * SCC related information is stored
  *
  **/
 void dfs_for_scc(Graph *g) {
-  int i, j;
+  int i;
+  unsigned j;
   int time = 0;
   PlutoContext *context = g->context;
 
@@ -187,24 +191,25 @@ void dfs_for_scc(Graph *g) {
   qsort(vCopy, g->nVertices, sizeof(Vertex), compar);
 
   /* Reverse order of fn */
-  int numScc = 0;
+  unsigned numScc = 0;
   for (i = g->nVertices - 1; i >= 0; i--) {
     if (g->vertices[vCopy[i].id].vn == 0) {
       g->sccs[numScc].id = numScc;
       dfs_vertex(g, &g->vertices[vCopy[i].id], &time);
 
-      IF_MORE_DEBUG(printf("[pluto] dfs_for_scc: SCC %d: Stmt ids: ", numScc));
+      PLUTO_DEBUG_MORE(
+          printf("[pluto] dfs_for_scc: SCC %d: Stmt ids: ", numScc));
       for (j = 0; j < g->nVertices; j++) {
         if (g->vertices[j].scc_id == -1 && g->vertices[j].vn > 0) {
           g->vertices[j].scc_id = numScc;
-          IF_MORE_DEBUG(printf(" %d", g->vertices[j].id));
+          PLUTO_DEBUG_MORE(printf(" %d", g->vertices[j].id));
         }
       }
-      IF_MORE_DEBUG(printf("\n"));
+      PLUTO_DEBUG_MORE(printf("\n"));
       numScc++;
     }
   }
-  IF_MORE_DEBUG(printf("\n\n"));
+  PLUTO_DEBUG_MORE(printf("\n\n"));
 
   g->num_sccs = numScc;
 
@@ -213,7 +218,7 @@ void dfs_for_scc(Graph *g) {
 
 /// Returns true if vertices i and j are adjacent in the graph g, otherwise
 /// returns false.
-bool is_adjacent(Graph *g, int i, int j) {
+bool is_adjacent(Graph *g, unsigned i, unsigned j) {
   if (g->adj->val[i][j] != 0 || g->adj->val[j][i] != 0) {
     return true;
   }
@@ -221,7 +226,8 @@ bool is_adjacent(Graph *g, int i, int j) {
 }
 
 void compute_scc_vertices(Graph *ddg) {
-  int i, j, k;
+  int i;
+  unsigned j, k;
   int n_sccs;
   int *vertices;
 
@@ -240,7 +246,7 @@ void compute_scc_vertices(Graph *ddg) {
 }
 
 void print_scc_vertices(int scc_id, Graph *g) {
-  int i;
+  unsigned i;
   for (i = 0; i < g->sccs[scc_id].size; i++) {
     printf("S%d, ", g->sccs[scc_id].vertices[i]);
   }

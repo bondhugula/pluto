@@ -10,7 +10,8 @@
  *
  */
 #include <assert.h>
-#include <math.h>
+#include <gmp.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,7 +23,7 @@
 /*
  * Allocated; not initialized.
  *
- * nrows and ncols initialized to allocated number of rows and cols
+ * nrows and ncols initialized to the allocated number of rows and cols
  */
 PlutoMatrix *pluto_matrix_alloc(int alloc_nrows, int alloc_ncols,
                                 PlutoContext *context) {
@@ -36,7 +37,7 @@ PlutoMatrix *pluto_matrix_alloc(int alloc_nrows, int alloc_ncols,
   mat->alloc_nrows = PLMAX(alloc_nrows, 1);
   mat->alloc_ncols = PLMAX(alloc_ncols, 1);
 
-  for (int i = 0; i < mat->alloc_nrows; i++) {
+  for (unsigned i = 0; i < mat->alloc_nrows; i++) {
     mat->val[i] = (int64_t *)malloc(mat->alloc_ncols * sizeof(int64_t));
   }
 
@@ -47,7 +48,7 @@ PlutoMatrix *pluto_matrix_alloc(int alloc_nrows, int alloc_ncols,
 }
 
 void pluto_matrix_free(PlutoMatrix *mat) {
-  int i;
+  unsigned i;
 
   if (mat) {
     for (i = 0; i < mat->alloc_nrows; i++) {
@@ -60,8 +61,8 @@ void pluto_matrix_free(PlutoMatrix *mat) {
 }
 
 /* Remove column <pos> from the matrix: pos starts from 0 */
-void pluto_matrix_remove_col(PlutoMatrix *mat, int pos) {
-  int i, j;
+void pluto_matrix_remove_col(PlutoMatrix *mat, unsigned pos) {
+  unsigned i, j;
 
   assert(pos <= mat->ncols - 1);
 
@@ -74,8 +75,8 @@ void pluto_matrix_remove_col(PlutoMatrix *mat, int pos) {
 }
 
 /* Remove row <pos> from the matrix: pos starts from 0 */
-void pluto_matrix_remove_row(PlutoMatrix *mat, int pos) {
-  int i, j;
+void pluto_matrix_remove_row(PlutoMatrix *mat, unsigned pos) {
+  unsigned i, j;
 
   assert(pos <= mat->nrows - 1);
 
@@ -88,11 +89,12 @@ void pluto_matrix_remove_row(PlutoMatrix *mat, int pos) {
 }
 
 /* Non-destructive resize */
-void pluto_matrix_resize(PlutoMatrix *mat, int nrows, int ncols) {
-  int i;
+static void pluto_matrix_resize(PlutoMatrix *mat, unsigned nrows,
+                                unsigned ncols) {
+  unsigned i;
 
-  int alloc_nrows = PLMAX(nrows, mat->alloc_nrows);
-  int alloc_ncols = PLMAX(ncols, mat->alloc_ncols);
+  unsigned alloc_nrows = PLMAX(nrows, mat->alloc_nrows);
+  unsigned alloc_ncols = PLMAX(ncols, mat->alloc_ncols);
 
   mat->val = (int64_t **)realloc(mat->val, alloc_nrows * sizeof(int64_t *));
 
@@ -115,7 +117,8 @@ void pluto_matrix_resize(PlutoMatrix *mat, int nrows, int ncols) {
 /* Add column to the matrix at <pos>: pos starts from 0;
  * New column is initialized to zero */
 void pluto_matrix_add_col(PlutoMatrix *mat, int pos) {
-  int i, j;
+  int j;
+  unsigned i;
 
   assert(pos >= 0 && pos <= mat->ncols);
 
@@ -138,24 +141,17 @@ void pluto_matrix_add_col(PlutoMatrix *mat, int pos) {
 }
 
 /* Negate entire row; pos is 0-indexed */
-void pluto_matrix_negate_row(PlutoMatrix *mat, int pos) {
-  int j;
+void pluto_matrix_negate_row(PlutoMatrix *mat, unsigned pos) {
+  unsigned j;
 
   for (j = 0; j < mat->ncols; j++) {
     mat->val[pos][j] = -mat->val[pos][j];
   }
 }
 
-void pluto_matrix_negate(PlutoMatrix *mat) {
-  int r;
-  for (r = 0; r < mat->nrows; r++) {
-    pluto_matrix_negate_row(mat, r);
-  }
-}
-
 /* Add rows of mat2 to mat1 */
 void pluto_matrix_add(PlutoMatrix *mat1, const PlutoMatrix *mat2) {
-  int i, j;
+  unsigned i, j;
 
   assert(mat1->ncols == mat2->ncols);
 
@@ -171,7 +167,8 @@ void pluto_matrix_add(PlutoMatrix *mat1, const PlutoMatrix *mat2) {
 /* Add row to the matrix at <pos>: pos starts from 0; row is
  * initialized to zero */
 void pluto_matrix_add_row(PlutoMatrix *mat, int pos) {
-  int i, j;
+  int i;
+  unsigned j;
 
   assert(mat != NULL);
   assert(pos <= mat->nrows);
@@ -193,28 +190,24 @@ void pluto_matrix_add_row(PlutoMatrix *mat, int pos) {
   }
 }
 
-void pluto_matrix_interchange_rows(PlutoMatrix *mat, int r1, int r2) {
-  /* int tmp, j; */
-
-  for (int j = 0; j < mat->ncols; j++) {
+void pluto_matrix_interchange_rows(PlutoMatrix *mat, unsigned r1, unsigned r2) {
+  for (unsigned j = 0; j < mat->ncols; j++) {
     int64_t tmp = mat->val[r1][j];
     mat->val[r1][j] = mat->val[r2][j];
     mat->val[r2][j] = tmp;
   }
 }
 
-void pluto_matrix_interchange_cols(PlutoMatrix *mat, int c1, int c2) {
-  int tmp, i;
-
-  for (i = 0; i < mat->nrows; i++) {
-    tmp = mat->val[i][c1];
+void pluto_matrix_interchange_cols(PlutoMatrix *mat, unsigned c1, unsigned c2) {
+  for (unsigned i = 0; i < mat->nrows; i++) {
+    int64_t tmp = mat->val[i][c1];
     mat->val[i][c1] = mat->val[i][c2];
     mat->val[i][c2] = tmp;
   }
 }
 
 /* Move column from position c1 to c2 */
-void pluto_matrix_move_col(PlutoMatrix *mat, int c1, int c2) {
+void pluto_matrix_move_col(PlutoMatrix *mat, unsigned c1, unsigned c2) {
   int j;
 
   if (c1 < c2) {
@@ -230,7 +223,7 @@ void pluto_matrix_move_col(PlutoMatrix *mat, int c1, int c2) {
 
 /* Return a duplicate of src */
 PlutoMatrix *pluto_matrix_dup(const PlutoMatrix *src) {
-  int i, j;
+  unsigned i, j;
 
   assert(src != NULL);
 
@@ -251,7 +244,7 @@ PlutoMatrix *pluto_matrix_dup(const PlutoMatrix *src) {
 
 /* Initialize matrix with val */
 void pluto_matrix_set(PlutoMatrix *mat, int val) {
-  int i, j;
+  unsigned i, j;
 
   for (i = 0; i < mat->nrows; i++) {
     for (j = 0; j < mat->ncols; j++) {
@@ -260,46 +253,18 @@ void pluto_matrix_set(PlutoMatrix *mat, int val) {
   }
 }
 
-/* Return an identity matrix of size: size x size */
-PlutoMatrix *pluto_matrix_identity(int size, PlutoContext *context) {
-  PlutoMatrix *mat = pluto_matrix_alloc(size, size, context);
-  pluto_matrix_set(mat, 0);
-  for (int i = 0; i < size; i++) {
-    mat->val[i][i] = 1;
-  }
-  return mat;
-}
-
 /* Zero out a row */
-void pluto_matrix_zero_row(PlutoMatrix *mat, int pos) {
-  assert(pos >= 0 && pos <= mat->nrows - 1);
+void pluto_matrix_zero_row(PlutoMatrix *mat, unsigned pos) {
+  assert(pos < mat->nrows);
 
-  for (int j = 0; j < mat->ncols; j++) {
+  for (unsigned j = 0; j < mat->ncols; j++) {
     mat->val[pos][j] = 0;
   }
 }
 
-/* Zero out a column */
-void pluto_matrix_zero_col(PlutoMatrix *mat, int pos) {
-  int i;
-
-  assert(pos >= 0 && pos <= mat->ncols - 1);
-
-  for (i = 0; i < mat->nrows; i++) {
-    mat->val[i][pos] = 0;
-  }
-}
-
-void pluto_matrix_read(FILE *fp, const PlutoMatrix *mat) {
-  int i, j;
-
-  for (i = 0; i < mat->nrows; i++)
-    for (j = 0; j < mat->ncols; j++)
-      fscanf(fp, "%ld", &mat->val[i][j]);
-}
-
 PlutoMatrix *pluto_matrix_input(FILE *fp, PlutoContext *context) {
-  int i, j, nrows, ncols;
+  int nrows, ncols;
+  unsigned i, j;
   fscanf(fp, "%d %d", &nrows, &ncols);
 
   PlutoMatrix *mat = pluto_matrix_alloc(nrows, ncols, context);
@@ -312,7 +277,7 @@ PlutoMatrix *pluto_matrix_input(FILE *fp, PlutoContext *context) {
 }
 
 void pluto_matrix_print(FILE *fp, const PlutoMatrix *mat) {
-  int i, j;
+  unsigned i, j;
 
   fprintf(fp, "%d %d\n", mat->nrows, mat->ncols);
 
@@ -322,85 +287,21 @@ void pluto_matrix_print(FILE *fp, const PlutoMatrix *mat) {
     }
     fprintf(fp, "\n");
   }
-  // fprintf(fp, "\n");
-}
-
-/* Normalize row by its gcd */
-void pluto_matrix_normalize_row(PlutoMatrix *mat, int pos) {
-  int i, j, k;
-
-  /* Normalize mat first */
-  for (i = 0; i < mat->nrows; i++) {
-    if (mat->val[i][0] == 0)
-      continue;
-    int rowgcd = llabs(mat->val[i][0]);
-    for (j = 1; j < mat->ncols; j++) {
-      if (mat->val[i][j] == 0)
-        break;
-      rowgcd = gcd(rowgcd, llabs(mat->val[i][j]));
-    }
-    if (i == mat->nrows) {
-      if (rowgcd > 1) {
-        for (k = 0; k < mat->ncols; k++) {
-          mat->val[i][k] /= rowgcd;
-        }
-      }
-    }
-  }
-}
-
-/* pos: 0-indexed */
-void gaussian_eliminate_var(PlutoMatrix *mat, int pos) {
-  int r, r2, c;
-  int factor1, factor2;
-
-  for (r = 0; r < mat->nrows; r++) {
-    if (mat->val[r][pos] != 0) {
-      for (r2 = 0; r2 < mat->nrows; r2++) {
-        if (r2 == r)
-          continue;
-        if (mat->val[r2][pos] != 0) {
-          factor1 = lcm(llabs(mat->val[r][pos]), llabs(mat->val[r2][pos])) /
-                    mat->val[r2][pos];
-          factor2 = lcm(llabs(mat->val[r][pos]), llabs(mat->val[r2][pos])) /
-                    mat->val[r][pos];
-          for (c = 0; c < mat->ncols; c++) {
-            mat->val[r2][c] =
-                mat->val[r2][c] * factor1 - mat->val[r][c] * factor2;
-          }
-        }
-      }
-      pluto_matrix_remove_row(mat, r);
-      break;
-    }
-  }
-
-  pluto_matrix_remove_col(mat, pos);
-}
-
-/* Eliminate variables from start to end (inclusive); start is 0-indexed
- */
-void gaussian_eliminate(PlutoMatrix *mat, int start, int num_elim) {
-  int i;
-
-  for (i = 0; i < num_elim; i++) {
-    gaussian_eliminate_var(mat, start);
-  }
 }
 
 int64_t lcm(int64_t a, int64_t b) {
-  if (a * b == 0)
+  if (a == 0 || b == 0)
     return 0;
   return (a * b) / gcd(a, b);
 }
 
-/* Assuming both args are not zero */
+/* gcd of |a| and |b|; gcd(a, 0) is |a| */
 int64_t gcd(int64_t a, int64_t b) {
   a = llabs(a);
   b = llabs(b);
 
   /* If at least one of them is zero */
-  if (a * b == 0)
+  if (a == 0 || b == 0)
     return a + b;
 
   if (a == b)
@@ -409,32 +310,11 @@ int64_t gcd(int64_t a, int64_t b) {
   return ((a > b) ? gcd(a % b, b) : gcd(a, b % a));
 }
 
-int64_t *min_lexical(int64_t *a, int64_t *b, int64_t num) {
-  int i;
-
-  for (i = 0; i < num; i++) {
-    if (a[i] > b[i])
-      return b;
-    else if (a[i] < b[i])
-      return a;
-  }
-
-  /* both are equal */
-  return a;
-}
-
-/* Free returned string with free */
-char *concat(const char *prefix, const char *suffix) {
-  char *concat = (char *)malloc(strlen(prefix) + strlen(suffix) + 1);
-  sprintf(concat, "%s%s", prefix, suffix);
-  return concat;
-}
-
 PlutoMatrix *pluto_matrix_product(const PlutoMatrix *mat1,
                                   const PlutoMatrix *mat2) {
   assert(mat1->ncols == mat2->nrows);
 
-  int i, j, k;
+  unsigned i, j, k;
 
   PlutoMatrix *mat3 =
       pluto_matrix_alloc(mat1->nrows, mat2->ncols, mat1->context);
@@ -451,11 +331,12 @@ PlutoMatrix *pluto_matrix_product(const PlutoMatrix *mat1,
 }
 
 /* Converts matrix to row-echelon form in-place */
-PlutoMatrix *pluto_matrix_to_row_echelon(PlutoMatrix *mat) {
-  int i, j, k, r, _lcm, factor1;
+static PlutoMatrix *pluto_matrix_to_row_echelon(PlutoMatrix *mat) {
+  unsigned i, j, k, r;
+  int64_t _lcm, factor1;
 
   r = 0;
-  for (i = 0; i < PLMIN(mat->ncols, mat->nrows); i++) {
+  for (i = 0; i < mat->ncols && r < mat->nrows; i++) {
     if (mat->val[r][i] == 0) {
       for (k = r + 1; k < mat->nrows; k++) {
         if (mat->val[k][i] != 0)
@@ -491,7 +372,7 @@ unsigned pluto_matrix_get_rank(const PlutoMatrix *mat) {
 
   unsigned null = 0;
   for (unsigned i = 0; i < re->nrows; i++) {
-    int sum = 0;
+    int64_t sum = 0;
     for (unsigned j = 0; j < re->ncols; j++) {
       sum += llabs(re->val[i][j]);
     }
@@ -503,43 +384,23 @@ unsigned pluto_matrix_get_rank(const PlutoMatrix *mat) {
   return rank;
 }
 
-void pluto_matrix_swap_rows(PlutoMatrix *mat, int r1, int r2) {
-  int64_t tmp;
-  int j;
-
-  for (j = 0; j < mat->ncols; j++) {
-    tmp = mat->val[r2][j];
-    mat->val[r2][j] = mat->val[r1][j];
-    mat->val[r1][j] = tmp;
-  }
-}
-
-/* Reverse the order of rows in the matrix */
-void pluto_matrix_reverse_rows(PlutoMatrix *mat) {
-  int i;
-
-  for (i = 0; i < mat->nrows / 2; i++) {
-    pluto_matrix_swap_rows(mat, i, mat->nrows - 1 - i);
-  }
-}
-
 /*
  * Pretty prints a one-dimensional affine function
  * ndims: number of variables
  * func should have ndims+1 elements (affine function)
  * vars: names of the ndims variables; if NULL, x0, x1, ... are used
  */
-void pluto_affine_function_print(FILE *fp, int64_t *func, int ndims,
+void pluto_affine_function_print(FILE *fp, int64_t *func, unsigned ndims,
                                  const char **vars) {
   char *var[ndims];
-  int j;
+  unsigned j;
 
   for (j = 0; j < ndims; j++) {
     if (vars && vars[j]) {
       var[j] = strdup(vars[j]);
     } else {
-      var[j] = (char *)malloc(5);
-      sprintf(var[j], "x%d", j + 1);
+      var[j] = (char *)malloc(13);
+      snprintf(var[j], 13, "x%d", j + 1);
     }
   }
 
@@ -579,34 +440,40 @@ void pluto_affine_function_print(FILE *fp, int64_t *func, int ndims,
   }
 }
 
-/* Returned string should be freed with malloc */
-char *pluto_affine_function_sprint(int64_t *func, int ndims,
+/* Returned string should be freed with free */
+char *pluto_affine_function_sprint(int64_t *func, unsigned ndims,
                                    const char **vars) {
   char *var[ndims], *out;
-  int j, n;
-
-  /* max 5 chars for var, 3 for coefficient + 1 if ndims is 0 + 1 null char */
-  n = 9 * ndims + 1 + 1;
-  out = (char *)malloc(n);
-  *out = '\0';
+  unsigned j;
+  size_t n;
 
   for (j = 0; j < ndims; j++) {
     if (vars && vars[j]) {
       var[j] = strdup(vars[j]);
     } else {
-      var[j] = (char *)malloc(5);
-      sprintf(var[j], "x%d", j + 1);
+      var[j] = (char *)malloc(13);
+      snprintf(var[j], 13, "x%d", j + 1);
     }
   }
+
+  /* Each term needs room for a sign and a coefficient (at most 21 chars for a
+   * 64-bit value) besides the variable's name; the constant term and the
+   * null char account for the rest. */
+  n = 21 + 1;
+  for (j = 0; j < ndims; j++) {
+    n += 21 + strlen(var[j]);
+  }
+  out = (char *)malloc(n);
+  *out = '\0';
 
   int first = 0;
   for (j = 0; j < ndims; j++) {
     if (func[j] == 1) {
       if (first)
         strcat(out, "+");
-      snprintf(out + strlen(out), 5, "%s", var[j]);
+      snprintf(out + strlen(out), n - strlen(out), "%s", var[j]);
     } else if (func[j] == -1) {
-      snprintf(out + strlen(out), 6, "-%s", var[j]);
+      snprintf(out + strlen(out), n - strlen(out), "-%s", var[j]);
     } else if (func[j] != 0) {
       if (func[j] >= 1) {
         snprintf(out + strlen(out), n - strlen(out), "%s%ld%s",
@@ -622,9 +489,9 @@ char *pluto_affine_function_sprint(int64_t *func, int ndims,
   if (func[ndims] >= 1) {
     if (first)
       strcat(out, "+");
-    snprintf(out + strlen(out), 3, "%ld", func[ndims]);
+    snprintf(out + strlen(out), n - strlen(out), "%ld", func[ndims]);
   } else if (func[ndims] <= -1) {
-    snprintf(out + strlen(out), 3, "%ld", func[ndims]);
+    snprintf(out + strlen(out), n - strlen(out), "%ld", func[ndims]);
   } else {
     /* 0 */
     if (!first)
@@ -639,11 +506,12 @@ char *pluto_affine_function_sprint(int64_t *func, int ndims,
 }
 
 /*
- * Is row r1 of mat1 parallel to row r2 of mat2
+ * Is row r1 of mat1 parallel to row r2 of mat2?
  */
-int pluto_vector_is_parallel(PlutoMatrix *mat1, int r1, PlutoMatrix *mat2,
-                             int r2) {
-  int num, den, j;
+int pluto_vector_is_parallel(PlutoMatrix *mat1, unsigned r1, PlutoMatrix *mat2,
+                             unsigned r2) {
+  int64_t num, den;
+  unsigned j;
 
   assert(mat1->ncols == mat2->ncols);
 
@@ -672,9 +540,10 @@ int pluto_vector_is_parallel(PlutoMatrix *mat1, int r1, PlutoMatrix *mat2,
   return 1;
 }
 
-int pluto_vector_is_normal(PlutoMatrix *mat1, int r1, PlutoMatrix *mat2,
-                           int r2) {
-  int j, dot;
+int pluto_vector_is_normal(PlutoMatrix *mat1, unsigned r1, PlutoMatrix *mat2,
+                           unsigned r2) {
+  unsigned j;
+  int64_t dot;
 
   assert(mat1->ncols == mat2->ncols);
 
@@ -686,7 +555,7 @@ int pluto_vector_is_normal(PlutoMatrix *mat1, int r1, PlutoMatrix *mat2,
   return (dot == 0);
 }
 
-/* Convert from mpz to signed long long */
+/* Convert from signed long long to mpz */
 void mpz_set_sll(mpz_t n, long long sll) {
   /* n = (int)sll >> 32 */
   mpz_set_si(n, (int)(sll >> 32));
@@ -694,16 +563,6 @@ void mpz_set_sll(mpz_t n, long long sll) {
   mpz_mul_2exp(n, n, 32);
   /* n += (unsigned int)sll */
   mpz_add_ui(n, n, (unsigned int)sll);
-}
-
-/* Convert from mpz to unsigned long long */
-void mpz_set_ull(mpz_t n, unsigned long long ull) {
-  /* n = (unsigned int)(ull >> 32) */
-  mpz_set_ui(n, (unsigned int)(ull >> 32));
-  /* n <<= 32 */
-  mpz_mul_2exp(n, n, 32);
-  /* n += (unsigned int)ull */
-  mpz_add_ui(n, n, (unsigned int)ull);
 }
 
 /// Returns true if the two input matrices are equal.

@@ -26,8 +26,8 @@ struct pluto_matrix {
   unsigned ncols;
 
   /* Pre-allocated number of rows */
-  int alloc_nrows;
-  int alloc_ncols;
+  unsigned alloc_nrows;
+  unsigned alloc_ncols;
 
   PlutoContext *context;
 };

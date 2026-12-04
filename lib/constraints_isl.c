@@ -10,12 +10,11 @@
  *
  */
 #include <assert.h>
-#include <math.h>
+#include <gmp.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/time.h>
-#include <unistd.h>
 
 #include "constraints.h"
 #include "isl_support.h"
@@ -26,52 +25,12 @@
 #include "isl/aff.h"
 #include "isl/ctx.h"
 #include "isl/map.h"
+#include "isl/mat.h"
+#include "isl/point.h"
 #include "isl/set.h"
 #include "isl/space.h"
 #include "isl/val.h"
 #include "isl/val_gmp.h"
-
-/* start: 0-indexed */
-void pluto_constraints_project_out_isl(PlutoConstraints *cst, int start,
-                                       int num) {
-  assert(num >= 0);
-  if (num == 0)
-    return;
-
-  int end = start + num - 1;
-  assert(start >= 0 && end <= (int)cst->ncols - 2);
-
-  PlutoContext *context = cst->context;
-  isl_set *set = isl_set_from_pluto_constraints(cst, NULL);
-  set = isl_set_project_out(set, isl_dim_set, start, num);
-  pluto_constraints_free(cst);
-  cst = isl_set_to_pluto_constraints(set, context);
-  isl_set_free(set);
-}
-
-/* start: 0-indexed */
-void pluto_constraints_project_out_isl_single(PlutoConstraints **cst, int start,
-                                              int num) {
-  int end;
-  isl_basic_set *bset;
-
-  assert(num >= 0);
-  if (num == 0)
-    return;
-
-  PlutoContext *context = (*cst)->context;
-
-  end = start + num - 1;
-  assert(start >= 0 && end <= (int)(*cst)->ncols - 2);
-
-  isl_ctx *ctx = isl_ctx_alloc();
-  bset = isl_basic_set_from_pluto_constraints(ctx, *cst);
-  bset = isl_basic_set_project_out(bset, isl_dim_set, start, num);
-  pluto_constraints_free(*cst);
-  *cst = isl_basic_set_to_pluto_constraints(bset, context);
-  isl_basic_set_free(bset);
-  isl_ctx_free(ctx);
-}
 
 /*
  * Construct a non-parametric basic set from the constraints in cst;
@@ -80,7 +39,7 @@ void pluto_constraints_project_out_isl_single(PlutoConstraints **cst, int start,
 __isl_give isl_basic_set *
 isl_basic_set_from_pluto_constraints(isl_ctx *ctx,
                                      const PlutoConstraints *cst) {
-  int n_eq = 0, n_ineq = 0;
+  unsigned n_eq = 0, n_ineq = 0;
   isl_space *dim;
   isl_mat *eq, *ineq;
   isl_basic_set *bset;
@@ -99,7 +58,7 @@ isl_basic_set_from_pluto_constraints(isl_ctx *ctx,
   n_eq = n_ineq = 0;
   for (unsigned i = 0; i < cst->nrows; ++i) {
     isl_mat **m;
-    int row;
+    unsigned row;
 
     if (cst->is_eq[i]) {
       m = &eq;
@@ -163,8 +122,8 @@ static isl_stat extract_basic_set_constraints(__isl_take isl_basic_set *bset,
   if (*cst == NULL)
     *cst = bcst;
   else {
-    /* Careful - not to use pluto_constraints_union_isl (will lead to a
-     * cyclic dependence */
+    /* Just append to the list; going through isl for the union would lead to a
+     * cyclic dependence. */
     pluto_constraints_unionize_simple(*cst, bcst);
     pluto_constraints_free(bcst);
   }
@@ -187,17 +146,19 @@ PlutoConstraints *isl_set_to_pluto_constraints(__isl_keep isl_set *set,
 }
 
 /*
- * Construct a non-parametric basic map from the constraints in cst
+ * Construct a basic map with n_in input, n_out output, and n_par parameter
+ * dimensions from the constraints in cst
  */
 __isl_give isl_basic_map *
 isl_basic_map_from_pluto_constraints(isl_ctx *ctx, const PlutoConstraints *cst,
-                                     int n_in, int n_out, int n_par) {
-  int n_eq = 0, n_ineq = 0;
+                                     unsigned n_in, unsigned n_out,
+                                     unsigned n_par) {
+  unsigned n_eq = 0, n_ineq = 0;
   isl_mat *eq, *ineq;
   isl_basic_map *bmap;
   isl_space *space;
 
-  assert((int)cst->ncols == n_in + n_out + n_par + 1);
+  assert(cst->ncols == n_in + n_out + n_par + 1);
 
   space = isl_space_alloc(ctx, n_par, n_in, n_out);
 
@@ -214,7 +175,7 @@ isl_basic_map_from_pluto_constraints(isl_ctx *ctx, const PlutoConstraints *cst,
   n_eq = n_ineq = 0;
   for (unsigned i = 0; i < cst->nrows; ++i) {
     isl_mat **m;
-    int row;
+    unsigned row;
 
     if (cst->is_eq[i]) {
       m = &eq;
@@ -225,7 +186,8 @@ isl_basic_map_from_pluto_constraints(isl_ctx *ctx, const PlutoConstraints *cst,
     }
 
     for (unsigned j = 0; j < cst->ncols; ++j) {
-      *m = isl_mat_set_element_si(*m, row, j, cst->val[i][j]);
+      isl_val *v = isl_val_int_from_si(ctx, cst->val[i][j]);
+      *m = isl_mat_set_element_val(*m, row, j, v);
     }
   }
 
@@ -238,7 +200,7 @@ isl_basic_map_from_pluto_constraints(isl_ctx *ctx, const PlutoConstraints *cst,
 /*
  * Convert an isl_basic_set to PlutoConstraints; drop any
  * existentially quantified variables (leads to an overapproximation in some
- * cases */
+ * cases). */
 PlutoConstraints *
 isl_basic_set_to_pluto_constraints(__isl_keep isl_basic_set *bset,
                                    PlutoContext *context) {
@@ -350,8 +312,8 @@ int isl_basic_map_to_pluto_constraints_func_arg(__isl_take isl_basic_map *bmap,
   return 0;
 }
 
-/* Use isl to solve these constraints (solves just for the first element if
- * it's a list of constraints */
+/* Use isl to solve these constraints (solves just for the first element if it's
+ * a list of constraints) */
 int64_t *pluto_constraints_lexmin_isl(const PlutoConstraints *cst, int negvar) {
   int i;
   int64_t *sol;
@@ -360,9 +322,9 @@ int64_t *pluto_constraints_lexmin_isl(const PlutoConstraints *cst, int negvar) {
   isl_set *domain, *all_positive_set, *lexmin;
   PlutoContext *context = cst->context;
 
-  IF_DEBUG(printf("[pluto] pluto_constraints_lexmin_isl (%d variables, %d "
-                  "constraints)\n",
-                  cst->ncols - 1, cst->nrows););
+  PLUTO_DEBUG(printf("[pluto] pluto_constraints_lexmin_isl (%d variables, %d "
+                     "constraints)\n",
+                     cst->ncols - 1, cst->nrows););
 
   ctx = isl_ctx_alloc();
   bset = isl_basic_set_from_pluto_constraints(ctx, cst);
@@ -385,7 +347,7 @@ int64_t *pluto_constraints_lexmin_isl(const PlutoConstraints *cst, int negvar) {
   int num_dimensions = isl_set_n_dim(lexmin);
   sol = (int64_t *)malloc((num_dimensions) * sizeof(int64_t));
 
-  // As the set is non parametric, there is only a single point in the set.
+  // As the set is non-parametric, there is only a single point in the set.
   // This point is the lexicographic minimum of the set.
   isl_point *p = isl_set_sample_point(lexmin);
 
@@ -400,19 +362,6 @@ int64_t *pluto_constraints_lexmin_isl(const PlutoConstraints *cst, int negvar) {
   isl_ctx_free(ctx);
 
   return sol;
-}
-
-PlutoConstraints *pluto_constraints_union_isl(const PlutoConstraints *cst1,
-                                              const PlutoConstraints *cst2) {
-  isl_set *set1 = isl_set_from_pluto_constraints(cst1, NULL);
-  isl_set *set2 = isl_set_from_pluto_constraints(cst2, NULL);
-  isl_set *set3 = isl_set_union(set1, set2);
-
-  PlutoConstraints *ucst = isl_set_to_pluto_constraints(set3, cst1->context);
-
-  isl_set_free(set3);
-
-  return ucst;
 }
 
 /*
@@ -433,7 +382,7 @@ PlutoMatrix *isl_map_to_pluto_func(isl_map *map, int stmt_dim, int npar,
   for (i = 0; i < dim; i++) {
     PlutoMatrix *func_onedim = NULL;
     struct pluto_mat_context_info info = {&func_onedim, context};
-    /* Schedule should be single valued */
+    /* Schedule should be single-valued */
     assert(pluto_isl_map_dim_is_single_valued(map, i));
     isl_pw_aff *pw_aff = pluto_isl_pw_aff_from_map_dim(map, i);
     /* TODO: check to make sure there is only one piece; or else
@@ -449,7 +398,7 @@ PlutoMatrix *isl_map_to_pluto_func(isl_map *map, int stmt_dim, int npar,
 }
 
 static isl_stat basic_map_count(__isl_take isl_basic_map *bmap, void *user) {
-  int *count = (int *)user;
+  unsigned *count = (unsigned *)user;
 
   *count += 1;
   isl_basic_map_free(bmap);
@@ -462,7 +411,7 @@ isl_stat isl_map_count(__isl_take isl_map *map, void *user) {
   return r;
 }
 
-PlutoConstraints *
+static PlutoConstraints *
 pluto_constraints_intersection_isl(const PlutoConstraints *cst1,
                                    const PlutoConstraints *cst2) {
   isl_set *iset1, *iset2, *iset3;

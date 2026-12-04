@@ -142,7 +142,7 @@ static void compute_deps_pet(struct pet_scop *pscop, PlutoProg *prog,
   isl_union_map_foreach_map(dep_waw, &isl_map_count, &prog->ndeps);
 
   prog->deps = (Dep **)malloc(prog->ndeps * sizeof(Dep *));
-  for (int i = 0; i < prog->ndeps; i++) {
+  for (unsigned i = 0; i < prog->ndeps; i++) {
     prog->deps[i] = pluto_dep_alloc();
   }
   prog->ndeps = 0;
@@ -231,7 +231,7 @@ static Stmt **pet_to_pluto_stmts(
   int nvar, npar, max_sched_rows;
   char **params;
 
-  IF_DEBUG(printf("[pluto] Pet to Pluto stmts\n"););
+  PLUTO_DEBUG(printf("[pluto] Pet to Pluto stmts\n"););
 
   npar = isl_set_dim(pscop->context, isl_dim_all);
   *nstmts = pscop->n_stmt;
@@ -244,8 +244,8 @@ static Stmt **pet_to_pluto_stmts(
   if (*nstmts == 0)
     return NULL;
 
-  IF_DEBUG(printf("[pluto] Pet SCoP context\n"););
-  IF_DEBUG(isl_set_dump(pscop->context););
+  PLUTO_DEBUG(printf("[pluto] Pet SCoP context\n"););
+  PLUTO_DEBUG(isl_set_dump(pscop->context););
 
   params = NULL;
   if (npar >= 1) {
@@ -592,12 +592,12 @@ PlutoProg *pet_to_pluto_prog(struct pet_scop *pscop, isl_ctx *ctx,
 
   pluto_constraints_free(prog->param_context);
   prog->param_context = isl_set_to_pluto_constraints(pscop->context, context);
-  IF_DEBUG(printf("[pluto] Pet SCoP context\n"));
-  IF_DEBUG(isl_set_dump(pscop->context););
-  IF_DEBUG(pluto_constraints_compact_print(stdout, prog->param_context));
+  PLUTO_DEBUG(printf("[pluto] Pet SCoP context\n"));
+  PLUTO_DEBUG(isl_set_dump(pscop->context););
+  PLUTO_DEBUG(pluto_constraints_compact_print(stdout, prog->param_context));
 
   if (options->codegen_context != -1) {
-    for (int i = 0; i < prog->npar; i++) {
+    for (unsigned i = 0; i < prog->npar; i++) {
       pluto_constraints_add_inequality(prog->codegen_context);
       prog->codegen_context->val[i][i] = 1;
       prog->codegen_context->val[i][prog->codegen_context->ncols - 1] =
@@ -607,13 +607,13 @@ PlutoProg *pet_to_pluto_prog(struct pet_scop *pscop, isl_ctx *ctx,
 
   read_codegen_context_from_file(prog->codegen_context);
 
-  prog->nvar = -1;
+  prog->nvar = 0;
   max_sched_rows = 0;
 
   for (int i = 0; i < pscop->n_stmt; i++) {
     struct pet_stmt *pstmt = pscop->stmts[i];
 
-    int stmt_dim = isl_set_dim(pstmt->domain, isl_dim_set);
+    unsigned stmt_dim = isl_set_dim(pstmt->domain, isl_dim_set);
     prog->nvar = PLMAX(prog->nvar, stmt_dim);
 
     isl_union_map *sched_map = isl_schedule_get_map(pscop->schedule);

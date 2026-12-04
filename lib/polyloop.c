@@ -14,6 +14,8 @@
  */
 #include <assert.h>
 #include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "math_support.h"
@@ -41,8 +43,8 @@ void pluto_loop_print(const Ploop *loop) {
   printf("}\n");
 }
 
-void pluto_loops_print(Ploop **loops, int num) {
-  for (int i = 0; i < num; i++) {
+void pluto_loops_print(Ploop **loops, unsigned num) {
+  for (unsigned i = 0; i < num; i++) {
     pluto_loop_print(loops[i]);
   }
 }
@@ -64,8 +66,8 @@ void pluto_loop_free(Ploop *loop) {
   free(loop);
 }
 
-void pluto_loops_free(Ploop **loops, int nloops) {
-  int i;
+void pluto_loops_free(Ploop **loops, unsigned nloops) {
+  unsigned i;
   for (i = 0; i < nloops; i++) {
     pluto_loop_free(loops[i]);
   }
@@ -76,9 +78,9 @@ void pluto_loops_free(Ploop **loops, int nloops) {
  * Concatenates two arrays of loops and places them in the first argument;
  * pointers are copied - not the structures; destination is resized if
  * necessary */
-Ploop **pluto_loops_cat(Ploop **dest, int num1, Ploop **src, int num2) {
-  assert(num1 >= 0 && num2 >= 0);
-  if (num1 == 0 && num2 == 0) {
+static Ploop **pluto_loops_cat(Ploop **dest, unsigned num1, Ploop **src,
+                               unsigned num2) {
+  if (num2 == 0) {
     return dest;
   }
   dest = (Ploop **)realloc(dest, (num1 + num2) * sizeof(Ploop *));
@@ -154,9 +156,9 @@ Ploop **pluto_get_loops_under(Stmt **stmts, unsigned nstmts, unsigned depth,
     this_loop->depth = depth;
     /* Even with H_LOOP, some statements can have a scalar dimension - at
      * least one of the statements is a real loop (doesn't happen often
-     * though */
-    /* TODO: What if the hyperplane was 0 for S1, 1 for S2, i for S3 */
-    /* The filter (first arg) for call below is not changed since if a
+     * though) */
+    /* TODO: What if the hyperplane was 0 for S1, 1 for S2, i for S3? */
+    /* The filter (first arg) for the call below is not changed since if a
      * stmt has a scalar dimension here, it may still be fused with
      * other ones which do not have a scalar dimension here */
     inner_loops =
@@ -173,7 +175,7 @@ Ploop **pluto_get_loops_under(Stmt **stmts, unsigned nstmts, unsigned depth,
     /* All statements have a scalar dimension at this depth */
     /* Regroup stmts */
     Stmt ***groups;
-    int i, j, num_grps;
+    unsigned i, j, num_grps;
     int *num_stmts_per_grp;
 
     num_grps = 0;
@@ -206,7 +208,7 @@ Ploop **pluto_get_loops_under(Stmt **stmts, unsigned nstmts, unsigned depth,
       }
     }
 
-    int nloops = 0;
+    unsigned nloops = 0;
     for (i = 0; i < num_grps; i++) {
       unsigned num_inner = 0;
       Ploop **inner_loops;
@@ -277,7 +279,7 @@ int pluto_loop_has_satisfied_dep_with_component(const PlutoProg *prog,
 }
 
 int pluto_loop_is_parallel(const PlutoProg *prog, Ploop *loop) {
-  int i;
+  unsigned i;
 
   /* All statements under a parallel loop should be of type orig */
   for (i = 0; i < loop->nstmts; i++) {
@@ -314,13 +316,13 @@ int pluto_loop_is_parallel(const PlutoProg *prog, Ploop *loop) {
 }
 
 /*
- * Whether all statements instances of 'stmt' across different iterations of
- * loop can be run in parallel; only used in a special context; it doesn't
- * mean whether the loop is itself parallel in any way.
+ * Whether all statement instances of 'stmt' across different iterations of the
+ * loop can be run in parallel; only used in a special context; it doesn't mean
+ * whether the loop is itself parallel in any way.
  */
 int pluto_loop_is_parallel_for_stmt(const PlutoProg *prog, const Ploop *loop,
                                     const Stmt *stmt) {
-  int i;
+  unsigned i;
 
   /* All statements under a parallel loop should be of type orig */
   for (i = 0; i < loop->nstmts; i++) {
@@ -352,51 +354,7 @@ int pluto_loop_is_parallel_for_stmt(const PlutoProg *prog, const Ploop *loop,
   return parallel;
 }
 
-/*
- * Does depth and anything below satisfy an inter-stmt dependence?
- */
-int pluto_satisfies_inter_stmt_dep(const PlutoProg *prog, const Ploop *loop,
-                                   int depth) {
-  int i;
-
-  /* All statements under a parallel loop should be of type orig */
-  for (i = 0; i < loop->nstmts; i++) {
-    if ((loop->stmts[i]->type != ORIG))
-      break;
-  }
-  if (i < loop->nstmts) {
-    /* conservative */
-    return 1;
-  }
-
-  int satisfies = 0;
-
-  for (i = 0; i < prog->ndeps; i++) {
-    Dep *dep = prog->deps[i];
-    if (IS_RAR(dep->type))
-      continue;
-    assert(dep->satvec != NULL);
-
-    if (dep->src == dep->dest ||
-        !pluto_stmt_is_member_of(dep->src, loop->stmts, loop->nstmts) ||
-        !pluto_stmt_is_member_of(dep->dest, loop->stmts, loop->nstmts)) {
-      continue;
-    }
-
-    for (unsigned d = depth; d < prog->num_hyperplanes; d++) {
-      if (dep->satvec[d]) {
-        satisfies = 1;
-        break;
-      }
-    }
-    if (satisfies)
-      break;
-  }
-
-  return satisfies;
-}
-
-/* Is loop1 dominated by loop2 */
+/* Is loop1 dominated by loop2? */
 int is_loop_dominated(Ploop *loop1, Ploop *loop2, const PlutoProg *prog) {
   assert(loop1->nstmts >= 1);
   assert(loop2->nstmts >= 1);
@@ -419,22 +377,6 @@ int is_loop_dominated(Ploop *loop1, Ploop *loop2, const PlutoProg *prog) {
   return 1;
 }
 
-/* For sorting loops in increasing order of their depths */
-int pluto_loop_compar(const void *_l1, const void *_l2) {
-  Ploop *l1 = *(Ploop **)_l1;
-  Ploop *l2 = *(Ploop **)_l2;
-
-  if (l1->depth < l2->depth) {
-    return -1;
-  }
-
-  if (l1->depth == l2->depth) {
-    return 0;
-  }
-
-  return 1;
-}
-
 unsigned get_num_accesses(Ploop *loop) {
   /* All statements under the loop, all accesses for the statement */
   unsigned ns = 0;
@@ -444,12 +386,12 @@ unsigned get_num_accesses(Ploop *loop) {
   return ns;
 }
 
-/// Is the access given by acc an invariant at a given depth. If yes, then the
+/// Is the access given by acc invariant at a given depth? If yes, then the
 /// access has temporal reuse along the hyperplane at this depth.
-static bool is_invariant(Stmt *stmt, PlutoAccess *acc, int depth) {
+static bool is_invariant(Stmt *stmt, PlutoAccess *acc, unsigned depth) {
   int *divs;
   PlutoMatrix *newacc = pluto_get_new_access_func(acc->mat, stmt, &divs);
-  assert(depth <= (int)newacc->ncols - 1);
+  assert(depth <= newacc->ncols - 1);
   unsigned i;
   for (i = 0; i < newacc->nrows; i++) {
     if (newacc->val[i][depth] != 0)
@@ -466,10 +408,10 @@ unsigned get_num_invariant_accesses(Ploop *loop) {
   unsigned ni = 0;
   for (unsigned i = 0; i < loop->nstmts; i++) {
     Stmt *stmt = loop->stmts[i];
-    for (int j = 0; j < stmt->nreads; j++) {
+    for (unsigned j = 0; j < stmt->nreads; j++) {
       ni += is_invariant(stmt, stmt->reads[j], loop->depth);
     }
-    for (int j = 0; j < stmt->nwrites; j++) {
+    for (unsigned j = 0; j < stmt->nwrites; j++) {
       ni += is_invariant(stmt, stmt->writes[j], loop->depth);
     }
   }
@@ -487,8 +429,8 @@ static unsigned get_max_dim(Stmt **stmts, unsigned nstmts) {
   return max_dim;
 }
 
-unsigned get_max_num_innermost_invariant_accesses(Ploop *loop,
-                                                  const PlutoProg *prog) {
+static unsigned
+get_max_num_innermost_invariant_accesses(Ploop *loop, const PlutoProg *prog) {
   unsigned num_inner_loops;
   Ploop **iloops = pluto_get_loops_under(loop->stmts, loop->nstmts, loop->depth,
                                          prog, &num_inner_loops);
@@ -546,27 +488,27 @@ static unsigned get_max_num_innermost_accesses(Ploop *loop,
   return max_unique_accesses;
 }
 
-/// Cost function returns true if unrolling jamming the loop will utilize less
-/// number of registers than the total number of registers specified in the ISA
-/// of the processor. We assume that the total number of registers that is
-/// available is 32. This heuristic has to be tuned further.
-bool is_unroll_jam_profitable(Ploop *loop, const PlutoProg *prog) {
+/// The cost function returns true if unroll-jamming the loop will utilize fewer
+/// registers than the total number of registers specified in the ISA of the
+/// processor. We assume that the total number of registers available is 32.
+/// This heuristic has to be tuned further.
+static bool is_unroll_jam_profitable(Ploop *loop, const PlutoProg *prog) {
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
   unsigned t = get_max_num_innermost_invariant_accesses(loop, prog);
-  IF_DEBUG(printf("Number of accesses with temporal reuse: %d\n", t););
-  // If there is no temporal reuse, then unroll jam isnt profitable.
+  PLUTO_DEBUG(printf("Number of accesses with temporal reuse: %d\n", t););
+  // If there is no temporal reuse, then unroll jam isn't profitable.
   if (t == 0)
     return false;
   unsigned a = get_max_num_innermost_accesses(loop, prog);
-  IF_DEBUG(pluto_loop_print(loop););
-  IF_DEBUG(
+  PLUTO_DEBUG(pluto_loop_print(loop););
+  PLUTO_DEBUG(
       printf("Total number of unique accesses at innermost level %d\n", a););
   unsigned unroll_factor = options->ufactor;
   int num_reg_required = a * unroll_factor - (t * (unroll_factor - 1));
   int cost = NUM_TOTAL_REGISTERS - num_reg_required;
-  IF_DEBUG(pluto_loop_print(loop););
-  IF_DEBUG(printf("Cost for loop: %d\n", cost););
+  PLUTO_DEBUG(pluto_loop_print(loop););
+  PLUTO_DEBUG(printf("Cost for loop: %d\n", cost););
   if (cost >= 0)
     return true;
   return false;
@@ -592,7 +534,7 @@ Ploop **pluto_get_unroll_jam_loops(const PlutoProg *prog,
       if (pluto_loop_is_innermost(loops[i], prog))
         continue;
       /* Do not unroll jam if unroll jamming is not profitable. Refer function
-       * defintion for the cost function. */
+       * definition for the cost function. */
       if (!is_unroll_jam_profitable(loops[i], prog))
         continue;
       ujloops = (Ploop **)realloc(ujloops, (nloops + 1) * sizeof(Ploop *));
@@ -612,8 +554,6 @@ Ploop **pluto_get_parallel_loops(const PlutoProg *prog, unsigned *nploops) {
 
   ploops = NULL;
   loops = pluto_get_all_loops(prog, &num);
-
-  // pluto_loops_print(loops, num);
 
   *nploops = 0;
   for (i = 0; i < num; i++) {
@@ -655,33 +595,9 @@ Ploop **pluto_get_dom_parallel_loops(const PlutoProg *prog,
   return dom_loops;
 }
 
-/* Returns a list of outermost loops */
-Ploop **pluto_get_outermost_loops(const PlutoProg *prog, int *ndploops) {
-  Ploop **loops, **dom_loops;
-  int i, j;
-  unsigned ndomloops, nploops;
-
-  loops = pluto_get_all_loops(prog, &nploops);
-
-  dom_loops = NULL;
-  ndomloops = 0;
-  for (i = 0; i < nploops; i++) {
-    for (j = 0; j < nploops; j++) {
-      if (is_loop_dominated(loops[i], loops[j], prog))
-        break;
-    }
-    if (j == nploops) {
-      dom_loops = pluto_loops_cat(dom_loops, ndomloops++, &loops[i], 1);
-    }
-  }
-  *ndploops = ndomloops;
-
-  return dom_loops;
-}
-
 /* Band support */
 
-Band *pluto_band_alloc(Ploop *loop, int width) {
+Band *pluto_band_alloc(Ploop *loop, unsigned width) {
   Band *band = (Band *)malloc(sizeof(Band));
   band->width = width;
   band->loop = pluto_loop_dup(loop);
@@ -690,7 +606,7 @@ Band *pluto_band_alloc(Ploop *loop, int width) {
 }
 
 void pluto_band_print(const Band *band) {
-  int i;
+  unsigned i;
   printf("(");
   for (i = band->loop->depth; i < band->loop->depth + band->width; i++) {
     printf("t%d, ", i + 1);
@@ -702,8 +618,8 @@ void pluto_band_print(const Band *band) {
   printf("}\n");
 }
 
-void pluto_bands_print(Band **bands, int num) {
-  int i;
+void pluto_bands_print(Band **bands, unsigned num) {
+  unsigned i;
   if (num == 0)
     printf("0 bands\n");
   for (i = 0; i < num; i++) {
@@ -713,9 +629,10 @@ void pluto_bands_print(Band **bands, int num) {
 
 Band *pluto_band_dup(Band *b) { return pluto_band_alloc(b->loop, b->width); }
 
-/* Concatenates both and puts them in bands1; pointers are copied - not
+/* Concatenates both and puts them in dest; pointers are copied - not
  * the structures */
-Band **pluto_bands_cat(Band ***dest, int num1, Band **src, int num2) {
+static Band **pluto_bands_cat(Band ***dest, unsigned num1, Band **src,
+                              unsigned num2) {
   if (num1 == 0 && num2 == 0)
     return *dest;
   *dest = (Band **)realloc(*dest, (num1 + num2) * sizeof(Band *));
@@ -723,10 +640,9 @@ Band **pluto_bands_cat(Band ***dest, int num1, Band **src, int num2) {
   return *dest;
 }
 
-/* Is band1 dominated by band2; a band is dominated by another if the latter
- * either
- * completely includes the former or the former is in the subtree rooted at the
- * parent */
+/* Is band1 dominated by band2? A band is dominated by another if either the
+ * latter completely includes the former or the former is in the subtree rooted
+ * at the latter */
 static int is_band_dominated(Band *band1, Band *band2) {
   int is_subset =
       pluto_stmt_is_subset_of(band1->loop->stmts, band1->loop->nstmts,
@@ -742,7 +658,7 @@ static int is_band_dominated(Band *band1, Band *band2) {
   return 0;
 }
 
-void pluto_band_free(Band *band) {
+static void pluto_band_free(Band *band) {
   if (band) {
     pluto_loop_free(band->loop);
     free(band);
@@ -756,13 +672,13 @@ void pluto_bands_free(Band **bands, unsigned nbands) {
   free(bands);
 }
 
-/// Returns true, if all statements under the loop have a scalar hyperplane at
+/// Returns true if all statements under the loop have a scalar hyperplane at
 /// depth 'depth'.
 bool pluto_is_depth_scalar(Ploop *loop, int depth) {
 
   assert(depth >= loop->depth);
 
-  for (int i = 0; i < loop->nstmts; i++) {
+  for (unsigned i = 0; i < loop->nstmts; i++) {
     if (!pluto_is_hyperplane_scalar(loop->stmts[i], depth))
       return false;
   }
@@ -771,9 +687,10 @@ bool pluto_is_depth_scalar(Ploop *loop, int depth) {
 }
 
 /* Returns a non-trivial permutable band starting from this loop; NULL
- * if the band is trivial (just the loop itself */
-Band *pluto_get_permutable_band(Ploop *loop, const PlutoProg *prog) {
-  int i, depth;
+ * if the band is trivial (just the loop itself) */
+static Band *pluto_get_permutable_band(Ploop *loop, const PlutoProg *prog) {
+  int depth;
+  unsigned i;
 
   depth = loop->depth;
 
@@ -813,7 +730,7 @@ Band *pluto_get_permutable_band(Ploop *loop, const PlutoProg *prog) {
 
   /* depth will always be at least loop->depth + 1 at this stage */
 
-  int width = depth - loop->depth;
+  unsigned width = depth - loop->depth;
 
   assert(width >= 1);
 
@@ -828,11 +745,12 @@ Band *pluto_get_permutable_band(Ploop *loop, const PlutoProg *prog) {
 /* Returns a parallel band starting from this loop; the band could end up
  * being just this loop itself
  * innermost_split_level: the first parallel loop in the band which
- * has distribution under it (loop->depth is the band is perfectly nested)
+ * has distribution under it (loop->depth if the band is perfectly nested)
  */
 Band *pluto_get_parallel_band(Ploop *loop, const PlutoProg *prog,
                               int *innermost_split_level) {
-  int i, d, depth, width;
+  int d, depth;
+  unsigned i, width;
 
   assert(!pluto_is_depth_scalar(loop, loop->depth));
 
@@ -880,8 +798,8 @@ Band *pluto_get_parallel_band(Ploop *loop, const PlutoProg *prog,
 }
 
 /* Returns subset of these bands that are not dominated by any other band */
-Band **pluto_get_dominator_bands(Band **bands, unsigned nbands,
-                                 unsigned *ndom_bands) {
+static Band **pluto_get_dominator_bands(Band **bands, unsigned nbands,
+                                        unsigned *ndom_bands) {
   Band **dom_bands;
   unsigned i, j, ndbands;
 
@@ -901,42 +819,6 @@ Band **pluto_get_dominator_bands(Band **bands, unsigned nbands,
   *ndom_bands = ndbands;
 
   return dom_bands;
-}
-
-/*
- * Return dominating parallel bands
- */
-Band **pluto_get_dom_parallel_bands(PlutoProg *prog, unsigned *nbands,
-                                    int **comm_placement_levels) {
-  Ploop **loops;
-  unsigned num, i;
-  Band **bands;
-
-  num = 0;
-  loops = pluto_get_dom_parallel_loops(prog, &num);
-
-  *comm_placement_levels = (int *)malloc(num * sizeof(int));
-
-  bands = NULL;
-  int nb = 0;
-  for (i = 0; i < num; i++) {
-    int comm_placement_level;
-    Band *band = pluto_get_parallel_band(loops[i], prog, &comm_placement_level);
-    if (band != NULL) {
-      bands = (Band **)realloc(bands, (nb + 1) * sizeof(Band *));
-      (*comm_placement_levels)[nb] = comm_placement_level;
-      bands[nb++] = band;
-    }
-  }
-  *nbands = nb;
-
-  printf("parallel dominating bands:\n");
-  pluto_bands_print(bands, *nbands);
-  for (i = 0; i < nb; i++) {
-    printf("comm placement level(s): %d\n", (*comm_placement_levels)[i]);
-  }
-
-  return bands;
 }
 
 /* Set of outermost non-trivial permutable bands (of width >= 2) */
@@ -979,40 +861,22 @@ int pluto_loop_is_innermost(const Ploop *loop, const PlutoProg *prog) {
   return (num == 0);
 }
 
-/// Does this band have any loops under it. Num levels introduced is the number
+/// Does this band have any loops under it? Num levels introduced is the number
 /// of scalar dimensions introduced by post tile distribution. The routine
-/// returns 1 if the band is innermost. Else it returns false.
-int pluto_is_band_innermost(const Band *band, int num_tiling_levels,
+/// returns 1 if the band is innermost, 0 otherwise.
+int pluto_is_band_innermost(const Band *band, unsigned num_tiling_levels,
                             unsigned num_levels_introduced) {
-  for (int i = 0; i < band->loop->nstmts; i++) {
-    int firstd = band->loop->depth + (num_tiling_levels + 1) * band->width +
-                 num_levels_introduced;
-    for (int j = firstd; j < band->loop->stmts[i]->trans->nrows; j++) {
+  for (unsigned i = 0; i < band->loop->nstmts; i++) {
+    unsigned firstd = band->loop->depth +
+                      (num_tiling_levels + 1) * band->width +
+                      num_levels_introduced;
+    for (unsigned j = firstd; j < band->loop->stmts[i]->trans->nrows; j++) {
       if (pluto_is_hyperplane_loop(band->loop->stmts[i], j))
         return 0;
     }
   }
 
   return 1;
-}
-
-Ploop **pluto_get_innermost_loops(PlutoProg *prog, int *nloops) {
-  Ploop **loops, **iloops;
-  unsigned i, num;
-
-  loops = pluto_get_all_loops(prog, &num);
-
-  *nloops = 0;
-  iloops = NULL;
-
-  for (i = 0; i < num; i++) {
-    if (pluto_loop_is_innermost(loops[i], prog)) {
-      Ploop *loop = pluto_loop_dup(loops[i]);
-      iloops = pluto_loops_cat(iloops, (*nloops)++, &loop, 1);
-    }
-  }
-
-  return iloops;
 }
 
 /* Set of innermost non-trivial permutable bands (of width >= 2) */

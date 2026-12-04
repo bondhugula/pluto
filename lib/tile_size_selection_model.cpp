@@ -8,6 +8,8 @@
 #include <cassert>
 #include <math.h>
 #include <set>
+#include <stdio.h>
+#include <stdlib.h>
 #include <sys/time.h>
 #include <vector>
 
@@ -17,10 +19,8 @@ private:
   std::vector<bool> vectorizableLoops;
   unsigned vectorDim;
   unsigned cache_size_per_core;
-  unsigned available_cache_size_per_core;
   unsigned num_data_elements_in_cache;
   std::vector<double> reuse_polynomial;
-  void add_tile_size_constraints_for_diamond_tiling();
   unsigned compute_tile_footprint_coefficient_for_access(PlutoAccess *access,
                                                          Band *band,
                                                          PlutoProg *prog,
@@ -97,7 +97,7 @@ static unsigned approximate_to_nearest_multiple(unsigned num, unsigned factor) {
   unsigned r = num % factor;
   if (r == 0)
     return num;
-  // round below
+  // Round down
   if (2 * r < factor)
     return num - r;
   // Round up
@@ -106,13 +106,13 @@ static unsigned approximate_to_nearest_multiple(unsigned num, unsigned factor) {
 
 /// Solves the reuse polynomial and returns the maximum positive root. The
 /// current implementation gives precise results when the degree of the reuse
-/// polynomial is less than 3. When degree > 3, the reuse polynomaial is
+/// polynomial is less than 3. When degree >= 3, the reuse polynomial is
 /// approximated to the highest power. This can be very imprecise, but we did
 /// not see any cases where the degree was larger than 2. Integrate with an
-/// external library to solve higher degee polynomials.
+/// external library to solve higher degree polynomials.
 unsigned TileSizeSelectionModel::solve_reuse_expression() {
 
-  // Just a constant. return anything
+  // Just a constant; return anything
   if (reuse_polynomial.size() < 2)
     return 0;
   assert(reuse_polynomial.size() >= 2 and reuse_polynomial[0] < 0.0f);
@@ -132,7 +132,7 @@ unsigned TileSizeSelectionModel::solve_reuse_expression() {
 /// Rounds up the tile size to the nearest multiple of unroll factor.
 static void round_tile_sizes_wrt_unroll_jam_factor(unsigned &tile_size,
                                                    unsigned ufactor) {
-  // TODO: Check if the loop is suitable for unroll jam ?
+  // TODO: Check if the loop is suitable for unroll jam.
   if (tile_size < ufactor)
     tile_size = ufactor;
   else
@@ -154,7 +154,7 @@ std::vector<unsigned> TileSizeSelectionModel::infer_tile_sizes(unsigned root) {
       find(dimReuse.begin(), dimReuse.end(), min_dim_reuse) - dimReuse.begin();
   assert(min_reuse_dim != dimReuse.size());
   // This can happen only when the vectorizable dimension also has a dimensional
-  // reuse the same min_dim_reuse.
+  // reuse that is the same as min_dim_reuse.
   if (min_reuse_dim == vectorDim || min_reuse_dim == par_loop_depth) {
     for (unsigned i = 0; i < dimReuse.size(); i++) {
       if (i == vectorDim || i == par_loop_depth)
@@ -172,7 +172,8 @@ std::vector<unsigned> TileSizeSelectionModel::infer_tile_sizes(unsigned root) {
 
   unsigned min_tile_size = tile_sizes[min_reuse_dim];
 
-  // Compute tile size for the dimension with the smallest dimensional reuse.
+  // Compute tile sizes for dimensions other than the one with the smallest
+  // dimensional reuse.
   for (unsigned i = 0; i < dimReuse.size(); i++) {
     if (has_pipeline_parallelism && (i == 0 || i == 1)) {
       tile_sizes[i] = 32;
@@ -196,8 +197,8 @@ std::vector<unsigned> TileSizeSelectionModel::infer_tile_sizes(unsigned root) {
 }
 
 /// Returns distinct accesses in the band as a set.
-std::set<PlutoAccess *> get_distinct_accesses_in_band(Band *band,
-                                                      PlutoProg *prog) {
+static std::set<PlutoAccess *> get_distinct_accesses_in_band(Band *band,
+                                                             PlutoProg *prog) {
   unsigned nstmts = band->loop->nstmts;
   std::set<PlutoAccess *> distinctAccesses;
   Stmt **stmts = band->loop->stmts;
@@ -214,24 +215,25 @@ std::set<PlutoAccess *> get_distinct_accesses_in_band(Band *band,
 
 /// Returns a new matrix whose rows correspond to linearly independent rows of
 /// the input matrix.
-PlutoMatrix *get_linearly_independent_rows_in_mat(PlutoMatrix *mat) {
+static PlutoMatrix *get_linearly_independent_rows_in_mat(PlutoMatrix *mat) {
   PlutoMatrix *newMat = pluto_matrix_dup(mat);
   if (pluto_matrix_get_rank(mat) == mat->nrows)
     return newMat;
   unsigned num_independent_rows = 0;
   for (unsigned i = 0; i < mat->nrows; i++) {
+    // Place the row after the independent ones found so far; it is overwritten
+    // by the next one if it is not independent of those.
+    std::copy(mat->val[i], mat->val[i] + mat->ncols,
+              newMat->val[num_independent_rows]);
     newMat->nrows = num_independent_rows + 1;
-    if (pluto_matrix_get_rank(newMat) == num_independent_rows + 1) {
+    if (pluto_matrix_get_rank(newMat) == num_independent_rows + 1)
       num_independent_rows++;
-      continue;
-    }
-    pluto_matrix_remove_row(newMat, num_independent_rows);
   }
-  assert(newMat->nrows == num_independent_rows);
+  newMat->nrows = num_independent_rows;
   return newMat;
 }
 
-/// The routines computes the tile footprint of the input access in the band. It
+/// This routine computes the tile footprint of the input access in the band. It
 /// returns the corresponding coefficient and the degree of the variable in the
 /// reuse polynomial.
 unsigned TileSizeSelectionModel::compute_tile_footprint_coefficient_for_access(
@@ -265,42 +267,45 @@ unsigned TileSizeSelectionModel::compute_tile_footprint_coefficient_for_access(
     bool has_parallel_loop = false;
     unsigned num_pipe_parallel_access_dims = 0;
     for (unsigned j = 0; j < nloops; j++) {
-      unsigned loop_depth = depth + loops[j]->depth;
-      IF_DEBUG2(printf("loop_depth: %d, loop[%d]->depth: %d\n", loop_depth, j,
-                       loops[j]->depth););
+      // Loops inner to the band are not going to be tiled.
+      if (loops[j]->depth - depth >= band->width)
+        continue;
+      PLUTO_DEBUG_MORE(printf("loop[%u]->depth: %u\n", j, loops[j]->depth););
       if (newAccMat->val[i][loops[j]->depth] >= 1) {
 
         if ((loops[j]->depth) - depth == vectorDim) {
           has_vectorizable_loop = true;
-          IF_DEBUG2(printf("Access has a vectorizable dimension at loop %d\n",
-                           loops[j]->depth););
+          PLUTO_DEBUG_MORE(
+              printf("Access has a vectorizable dimension at loop %d\n",
+                     loops[j]->depth););
           continue;
         }
         if ((loops[j]->depth) - depth == par_loop_depth) {
           has_parallel_loop = true;
-          IF_DEBUG2(printf("Access has a parallel dimension at loop %d\n",
-                           loops[j]->depth););
+          PLUTO_DEBUG_MORE(
+              printf("Access has a parallel dimension at loop %d\n",
+                     loops[j]->depth););
           continue;
         }
 
         if (has_pipeline_parallelism &&
             (loops[j]->depth == depth || loops[j]->depth == depth + 1)) {
-          IF_DEBUG2(printf("Access along pipe parallel dimension %d\n",
-                           loops[j]->depth););
+          PLUTO_DEBUG_MORE(printf("Access along pipe parallel dimension %d\n",
+                                  loops[j]->depth););
           num_pipe_parallel_access_dims++;
           continue;
         }
 
         has_non_vector_dim_in_access = true;
-        IF_DEBUG2(
-            printf("loop_depth : %d, loops[%d]->depth: %d, dim_reuse: %0.5f, "
-                   "depth: %d, DimReuse size: %ld\n",
-                   loop_depth, j, loops[j]->depth, dimReuse[loops[j]->depth],
-                   depth, dimReuse.size()););
+        PLUTO_DEBUG_MORE(
+            printf("loops[%u]->depth: %u, dim_reuse: %0.5f, depth: %u, "
+                   "DimReuse size: %zu\n",
+                   j, loops[j]->depth, dimReuse[loops[j]->depth - depth], depth,
+                   dimReuse.size()););
         gamma_i = gamma_i + dimReuse[loops[j]->depth - depth];
       }
     }
-    IF_DEBUG(printf("gamma_i for access row  %d: %0.6f\n", i, gamma_i););
+    PLUTO_DEBUG(printf("gamma_i for access row  %d: %0.6f\n", i, gamma_i););
     if (gamma_i > 0.0f) {
       if (gamma == 0.0f)
         gamma = gamma_i;
@@ -338,8 +343,8 @@ void TileSizeSelectionModel::construct_expression_for_tile_volume(
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
-  int num_tiled_levels = 0;
-  int depth = band->loop->depth + num_tiled_levels * band->width;
+  unsigned num_tiled_levels = 0;
+  unsigned depth = band->loop->depth + num_tiled_levels * band->width;
   unsigned nstmts = band->loop->nstmts;
   Stmt **stmts = band->loop->stmts;
   unsigned num_loop_dimensions = 0;
@@ -375,7 +380,8 @@ void TileSizeSelectionModel::construct_expression_for_tile_volume(
     unsigned degree = compute_tile_footprint_coefficient_for_access(
         acc, band, prog, coefficient);
 
-    IF_DEBUG2(printf("Coefficient: %0.5f, degree :%d\n", coefficient, degree););
+    PLUTO_DEBUG_MORE(
+        printf("Coefficient: %0.5f, degree :%d\n", coefficient, degree););
 
     if (degree == 0) {
       if (reuse_polynomial.size() == 0)
@@ -394,6 +400,10 @@ void TileSizeSelectionModel::construct_expression_for_tile_volume(
     reuse_polynomial[degree] += coefficient;
     pluto_access_free(acc);
   }
+
+  // All accesses are to scalars.
+  if (reuse_polynomial.empty())
+    reuse_polynomial.resize(1);
 
   // f(\tau) - Cache_size = 0;
   reuse_polynomial[0] -= num_data_elements_in_cache;
@@ -415,12 +425,12 @@ static std::vector<bool> get_vectorizable_dimensions(Band *band,
   PlutoOptions *options = context->options;
   std::vector<bool> vectorizableDims(band->width, false);
 
-  // TODO:Handle cases when intra tile optimizations are disabled
+  // TODO: Handle cases when intra tile optimizations are disabled
   if (!options->intratileopt)
     return vectorizableDims;
 
   // TODO: Refactor this code with pluto_intra_tile_optimize_band
-  int num_tiled_levels = 0;
+  unsigned num_tiled_levels = 0;
   unsigned nstmt_bands;
   Band **per_stmt_bands = get_per_stmt_band(band, &nstmt_bands);
 
@@ -432,33 +442,33 @@ static std::vector<bool> get_vectorizable_dimensions(Band *band,
   if (num_fused_bands != nstmt_bands) {
     pluto_bands_free(per_stmt_bands, nstmt_bands);
   }
-  // TODO:Remove the following debug code / update debug message.
+  // TODO: Remove the following debug code / update debug message.
   if (options->debug) {
     printf("Bands for intra tile optimization \n");
     pluto_bands_print(ibands, num_fused_bands);
   }
   for (unsigned i = 0; i < num_fused_bands; i++) {
     Band *band = ibands[i];
-    int depth = band->loop->depth + num_tiled_levels * band->width;
-    IF_DEBUG(printf("Getting loop at depth  %d\n", depth););
+    unsigned depth = band->loop->depth + num_tiled_levels * band->width;
+    PLUTO_DEBUG(printf("Getting loop at depth  %d\n", depth););
 
     unsigned nloops;
     Ploop **loops = pluto_get_loops_under(band->loop->stmts, band->loop->nstmts,
                                           depth, prog, &nloops);
     Ploop *best_loop = get_best_vectorizable_loop(loops, nloops, prog);
-    if (options->debug) {
-      printf("loop at depth %d considered for innermost tile_size\n",
-             best_loop->depth);
-      pluto_loop_print(best_loop);
-    }
+    if (best_loop) {
+      PLUTO_DEBUG(
+          printf("loop at depth %u considered for innermost tile_size\n",
+                 best_loop->depth););
+      PLUTO_DEBUG(pluto_loop_print(best_loop););
 
-    // Do not select outermost parallel loop
-    if (best_loop->depth - band->loop->depth == 0)
-      continue;
-    // Do not assign vector tile sizes to concurrent start dimensions.
-    if (prog->is_diamond_tiled && best_loop->depth - band->loop->depth <= 1)
-      continue;
-    vectorizableDims[best_loop->depth - depth] = true;
+      unsigned dim = best_loop->depth - depth;
+      // Do not select outermost parallel loop. Do not assign vector tile sizes
+      // to concurrent start dimensions. Loops inner to the band are not tiled.
+      unsigned first_dim = prog->is_diamond_tiled ? 2 : 1;
+      if (dim >= first_dim && dim < vectorizableDims.size())
+        vectorizableDims[dim] = true;
+    }
     pluto_loops_free(loops, nloops);
   }
   pluto_bands_free(ibands, num_fused_bands);
@@ -484,14 +494,15 @@ static std::vector<float> get_dimensional_reuse(Band *band, PlutoProg *prog) {
                                         depth, prog, &nloops);
 
   for (unsigned i = 0; i < nloops; i++) {
+    // Loops inner to the band are not going to be tiled.
+    if (loops[i]->depth - depth >= band->width)
+      continue;
     dimReuse[loops[i]->depth - depth] = get_dimensional_reuse(loops[i]);
-    // TODO: Use the following if we want to only consider distinct accesses.
-    // To be experimented if this gives better results.
-    // dimReuse[loops[i]->depth - depth] = get_num_invariant_accesses_in_stmts(
-    //     loops[i]->stmts, loops[i]->nstmts, loops[i]->depth, prog);
-    IF_DEBUG(printf("Dimensional reuse of dimension %d: %0.6f\n",
-                    loops[i]->depth - depth,
-                    dimReuse[loops[i]->depth - depth]););
+    // TODO: Experiment with considering only distinct accesses, using
+    // get_num_invariant_accesses_in_stmts(), to see if it gives better results.
+    PLUTO_DEBUG(printf("Dimensional reuse of dimension %d: %0.6f\n",
+                       loops[i]->depth - depth,
+                       dimReuse[loops[i]->depth - depth]););
   }
   pluto_loops_free(loops, nloops);
 
@@ -501,24 +512,14 @@ static std::vector<float> get_dimensional_reuse(Band *band, PlutoProg *prog) {
 /// Assign tile sizes for bands that have zero dimensional reuse for all
 /// dimensions.
 static std::vector<unsigned> get_tile_sizes_for_band_with_zero_dim_reuse(
-    Band *band, const std::vector<float> &dimReuse,
-    const std::vector<bool> &vectorizableDims, unsigned par_loop_depth) {
-  std::vector<unsigned> tile_sizes(dimReuse.size());
-  for (unsigned i = 0; i < dimReuse.size(); i++) {
-    if (vectorizableDims[i]) {
-      tile_sizes[i] = 512;
-      continue;
-    }
-    if (i == par_loop_depth) {
-      tile_sizes[i] = 32;
-      continue;
-    }
-    tile_sizes[i] = 32;
-  }
+    const std::vector<bool> &vectorizableDims) {
+  std::vector<unsigned> tile_sizes(vectorizableDims.size());
+  for (unsigned i = 0; i < vectorizableDims.size(); i++)
+    tile_sizes[i] = vectorizableDims[i] ? 512 : 32;
   return tile_sizes;
 }
 
-/// Returns true if the input band has wavefront parallelism, return false
+/// Returns true if the input band has wavefront parallelism, false
 /// otherwise.
 // TODO: Check if this is sufficient for wavefront parallelism.
 static bool pluto_band_has_wavefront_parallelism(PlutoProg *prog, Band *band) {
@@ -526,7 +527,7 @@ static bool pluto_band_has_wavefront_parallelism(PlutoProg *prog, Band *band) {
     return false;
 
   /* Number of dimensions which are loops for all statements in this band. */
-  int nloops = 1;
+  unsigned nloops = 1;
   for (unsigned depth = band->loop->depth + 1;
        depth < band->loop->depth + band->width; depth++) {
     unsigned j;
@@ -567,6 +568,9 @@ static std::vector<unsigned> find_tile_sizes(Band *band, PlutoProg *prog) {
   unsigned depth = band->loop->depth + num_tiled_levels * band->width;
   unsigned par_loop_depth = vectorizableDims.size();
   for (unsigned i = 0; i < nloops; i++) {
+    // Loops inner to the band are not going to be tiled.
+    if (loops[i]->depth - depth >= band->width)
+      continue;
     bool parallel = true;
     for (unsigned j = 0; j < loops[i]->nstmts; j++) {
       if (!pluto_loop_is_parallel_for_stmt(prog, loops[i],
@@ -578,14 +582,15 @@ static std::vector<unsigned> find_tile_sizes(Band *band, PlutoProg *prog) {
 
     if (parallel) {
       par_loop_depth = loops[i]->depth - depth;
-      IF_DEBUG(printf("Parallel loop\n"););
-      IF_DEBUG(pluto_loop_print(loops[i]););
+      PLUTO_DEBUG(printf("Parallel loop\n"););
+      PLUTO_DEBUG(pluto_loop_print(loops[i]););
     }
   }
   pluto_loops_free(loops, nloops);
 
-  IF_DEBUG(printf("Parallel dimension %d\n", par_loop_depth););
-  if (vectorizableDims[par_loop_depth])
+  PLUTO_DEBUG(printf("Parallel dimension %d\n", par_loop_depth););
+  // There may be no parallel loop.
+  if (par_loop_depth < vectorizableDims.size())
     vectorizableDims[par_loop_depth] = false;
 
   bool is_band_wavefront_parallel =
@@ -593,7 +598,7 @@ static std::vector<unsigned> find_tile_sizes(Band *band, PlutoProg *prog) {
   if (is_band_wavefront_parallel) {
     vectorizableDims[0] = false;
     vectorizableDims[1] = false;
-    IF_DEBUG(printf("Band has wavefront parallelism\n"););
+    PLUTO_DEBUG(printf("Band has wavefront parallelism\n"););
   }
   if (is_band_wavefront_parallel && band->width == 2) {
     std::vector<unsigned> tile_sizes(2, 32);
@@ -602,7 +607,7 @@ static std::vector<unsigned> find_tile_sizes(Band *band, PlutoProg *prog) {
 
   for (unsigned i = 0; i < vectorizableDims.size(); i++) {
     if (vectorizableDims[i])
-      IF_DEBUG(
+      PLUTO_DEBUG(
           printf(
               "Dimension %d is vectorizable for some statement in the band\n",
               i););
@@ -610,19 +615,16 @@ static std::vector<unsigned> find_tile_sizes(Band *band, PlutoProg *prog) {
 
   std::vector<float> dimReuse = get_dimensional_reuse(band, prog);
   // Early bailout when dimReuse of all dimensions is zero.
-  if (has_zero_dim_reuse(dimReuse)) {
-    auto tile_sizes = get_tile_sizes_for_band_with_zero_dim_reuse(
-        band, dimReuse, vectorizableDims, par_loop_depth);
-    return tile_sizes;
-  }
+  if (has_zero_dim_reuse(dimReuse))
+    return get_tile_sizes_for_band_with_zero_dim_reuse(vectorizableDims);
 
   // Set the dimensional reuse of diamond tiling hyperplanes to be the same.
   if (prog->is_diamond_tiled)
     dimReuse[0] = dimReuse[1];
 
-  IF_DEBUG(printf("After normalization\n"););
+  PLUTO_DEBUG(printf("After normalization\n"););
   for (unsigned i = 0; i < dimReuse.size(); i++) {
-    IF_DEBUG(
+    PLUTO_DEBUG(
         printf("Dimensional reuse of dimension %d: %0.5f \n", i, dimReuse[i]););
   }
   TileSizeSelectionModel *tss = new TileSizeSelectionModel(
@@ -632,14 +634,14 @@ static std::vector<unsigned> find_tile_sizes(Band *band, PlutoProg *prog) {
   tss->construct_expression_for_tile_volume(band, prog);
 
   unsigned root = tss->solve_reuse_expression();
-  IF_DEBUG(printf("Solution of the reuse polynomial: %d\n", root););
+  PLUTO_DEBUG(printf("Solution of the reuse polynomial: %d\n", root););
   auto tile_sizes = tss->infer_tile_sizes(root);
 
   delete tss;
-  IF_DEBUG(printf("Tile sizes\n"););
+  PLUTO_DEBUG(printf("Tile sizes\n"););
   for (auto i : tile_sizes)
-    IF_DEBUG(printf("%d\t", i););
-  IF_DEBUG(printf("\n"););
+    PLUTO_DEBUG(printf("%d\t", i););
+  PLUTO_DEBUG(printf("\n"););
   return tile_sizes;
 }
 
