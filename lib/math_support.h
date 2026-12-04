@@ -42,30 +42,31 @@ unsigned pluto_matrix_get_rank(const PlutoMatrix *mat);
 
 void pluto_matrix_add_row(PlutoMatrix *mat, int pos);
 void pluto_matrix_add_col(PlutoMatrix *mat, int pos);
-void pluto_matrix_remove_row(PlutoMatrix *mat, int pos);
-void pluto_matrix_remove_col(PlutoMatrix *, int);
-void pluto_matrix_zero_row(PlutoMatrix *mat, int pos);
+void pluto_matrix_remove_row(PlutoMatrix *mat, unsigned pos);
+void pluto_matrix_remove_col(PlutoMatrix *, unsigned);
+void pluto_matrix_zero_row(PlutoMatrix *mat, unsigned pos);
 
-void pluto_matrix_move_col(PlutoMatrix *mat, int c1, int c2);
-void pluto_matrix_interchange_cols(PlutoMatrix *mat, int c1, int c2);
-void pluto_matrix_interchange_rows(PlutoMatrix *mat, int r1, int r2);
+void pluto_matrix_move_col(PlutoMatrix *mat, unsigned c1, unsigned c2);
+void pluto_matrix_interchange_cols(PlutoMatrix *mat, unsigned c1, unsigned c2);
+void pluto_matrix_interchange_rows(PlutoMatrix *mat, unsigned r1, unsigned r2);
 
-void pluto_matrix_negate_row(PlutoMatrix *mat, int pos);
+void pluto_matrix_negate_row(PlutoMatrix *mat, unsigned pos);
 void pluto_matrix_add(PlutoMatrix *mat1, const PlutoMatrix *mat2);
 
 int64_t lcm(int64_t a, int64_t b);
 int64_t gcd(int64_t a, int64_t b);
 
-void pluto_affine_function_print(FILE *fp, int64_t *func, int ndims,
+void pluto_affine_function_print(FILE *fp, int64_t *func, unsigned ndims,
                                  const char **vars);
-char *pluto_affine_function_sprint(int64_t *func, int ndims, const char **vars);
+char *pluto_affine_function_sprint(int64_t *func, unsigned ndims,
+                                   const char **vars);
 
 bool are_pluto_matrices_equal(PlutoMatrix *mat1, PlutoMatrix *mat2);
 
-int pluto_vector_is_parallel(PlutoMatrix *mat1, int r1, PlutoMatrix *mat2,
-                             int r2);
-int pluto_vector_is_normal(PlutoMatrix *mat1, int r1, PlutoMatrix *mat2,
-                           int r2);
+int pluto_vector_is_parallel(PlutoMatrix *mat1, unsigned r1, PlutoMatrix *mat2,
+                             unsigned r2);
+int pluto_vector_is_normal(PlutoMatrix *mat1, unsigned r1, PlutoMatrix *mat2,
+                           unsigned r2);
 
 void mpz_set_sll(mpz_t n, long long sll);
 

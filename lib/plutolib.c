@@ -36,7 +36,7 @@ static int pluto_schedule_prog(PlutoProg *prog) {
   PlutoOptions *options = prog->context->options;
 
   unsigned dim_sum = 0;
-  for (int i = 0; i < prog->nstmts; i++) {
+  for (unsigned i = 0; i < prog->nstmts; i++) {
     dim_sum += prog->stmts[i]->dim;
   }
 
@@ -206,7 +206,7 @@ static void extract_stmts(__isl_keep isl_union_set *domains, PlutoProg *prog) {
     prog->stmts = NULL;
   }
 
-  for (int i = 0; i < prog->nstmts; i++) {
+  for (unsigned i = 0; i < prog->nstmts; i++) {
     prog->stmts[i] = NULL;
   }
 
@@ -214,7 +214,7 @@ static void extract_stmts(__isl_keep isl_union_set *domains, PlutoProg *prog) {
 
   isl_union_set_foreach_set(domains, &extract_stmt, &info);
 
-  for (int i = 0; i < prog->nstmts; i++)
+  for (unsigned i = 0; i < prog->nstmts; i++)
     assert(prog->stmts[i] && "statement extraction failed; invalid domains?");
 }
 
@@ -287,7 +287,7 @@ pluto_schedules_to_isl(PlutoProg *prog, __isl_take isl_space *space,
                        isl_ctx *ctx) {
   /* Construct isl_union_map for pluto schedules */
   isl_union_map *schedules = isl_union_map_empty(isl_space_copy(space));
-  for (int i = 0; i < prog->nstmts; i++) {
+  for (unsigned i = 0; i < prog->nstmts; i++) {
     Stmt *stmt = prog->stmts[i];
     PlutoConstraints *sched = normalize_domain_schedule(stmt, prog);
 
@@ -325,13 +325,13 @@ static PlutoProg *pluto_prog_from_isl_domains_dependences(
     PlutoContext *context) {
   PlutoProg *prog = pluto_prog_alloc(context);
 
-  prog->nvar = -1;
+  prog->nvar = 0;
 
   extract_stmts(domains, prog);
   isl_union_set_free(domains);
 
-  for (int i = 0; i < prog->nstmts; i++) {
-    prog->nvar = PLMAX(prog->nvar, (int)prog->stmts[i]->dim);
+  for (unsigned i = 0; i < prog->nstmts; i++) {
+    prog->nvar = PLMAX(prog->nvar, prog->stmts[i]->dim);
   }
 
   if (prog->nstmts > 0) {
@@ -342,7 +342,7 @@ static PlutoProg *pluto_prog_from_isl_domains_dependences(
     prog->npar = 0;
   }
 
-  for (int i = 0; i < prog->npar; i++) {
+  for (unsigned i = 0; i < prog->npar; i++) {
     char *param = (char *)malloc(13);
     sprintf(param, "p%d", i);
     prog->params[i] = param;
@@ -376,7 +376,7 @@ static PlutoProg *pluto_prog_from_isl_domains_dependences(
   isl_union_map_foreach_map(dependences, &isl_map_count, &prog->ndeps);
 
   prog->deps = (Dep **)malloc(prog->ndeps * sizeof(Dep *));
-  for (int i = 0; i < prog->ndeps; i++) {
+  for (unsigned i = 0; i < prog->ndeps; i++) {
     prog->deps[i] = pluto_dep_alloc();
   }
   extract_deps_from_isl_union_map(dependences, prog->deps, 0, prog->stmts,
@@ -466,7 +466,7 @@ static Remapping *pluto_get_remapping(PlutoProg *prog) {
       (PlutoMatrix **)malloc(sizeof(PlutoMatrix *) * prog->nstmts);
   remapping->stmt_divs = (int **)malloc(sizeof(int *) * prog->nstmts);
 
-  for (int i = 0; i < prog->nstmts; i++) {
+  for (unsigned i = 0; i < prog->nstmts; i++) {
     remapping->stmt_inv_matrices[i] =
         pluto_stmt_get_remapping(prog->stmts[i], &remapping->stmt_divs[i]);
     PLUTO_DEBUG(
@@ -628,11 +628,11 @@ void pluto_get_remapping_str(const char *domains_str,
 }
 
 void pluto_remapping_free(Remapping remapping) {
-  for (int i = 0; i < remapping.nstmts; ++i) {
+  for (unsigned i = 0; i < remapping.nstmts; ++i) {
     pluto_matrix_free(remapping.stmt_inv_matrices[i]);
   }
   free(remapping.stmt_inv_matrices);
-  for (int i = 0; i < remapping.nstmts; ++i) {
+  for (unsigned i = 0; i < remapping.nstmts; ++i) {
     free(remapping.stmt_divs[i]);
   }
   free(remapping.stmt_divs);

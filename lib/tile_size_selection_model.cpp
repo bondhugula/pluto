@@ -343,8 +343,8 @@ void TileSizeSelectionModel::construct_expression_for_tile_volume(
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
-  int num_tiled_levels = 0;
-  int depth = band->loop->depth + num_tiled_levels * band->width;
+  unsigned num_tiled_levels = 0;
+  unsigned depth = band->loop->depth + num_tiled_levels * band->width;
   unsigned nstmts = band->loop->nstmts;
   Stmt **stmts = band->loop->stmts;
   unsigned num_loop_dimensions = 0;
@@ -430,7 +430,7 @@ static std::vector<bool> get_vectorizable_dimensions(Band *band,
     return vectorizableDims;
 
   // TODO: Refactor this code with pluto_intra_tile_optimize_band
-  int num_tiled_levels = 0;
+  unsigned num_tiled_levels = 0;
   unsigned nstmt_bands;
   Band **per_stmt_bands = get_per_stmt_band(band, &nstmt_bands);
 
@@ -449,7 +449,7 @@ static std::vector<bool> get_vectorizable_dimensions(Band *band,
   }
   for (unsigned i = 0; i < num_fused_bands; i++) {
     Band *band = ibands[i];
-    int depth = band->loop->depth + num_tiled_levels * band->width;
+    unsigned depth = band->loop->depth + num_tiled_levels * band->width;
     PLUTO_DEBUG(printf("Getting loop at depth  %d\n", depth););
 
     unsigned nloops;
@@ -527,7 +527,7 @@ static bool pluto_band_has_wavefront_parallelism(PlutoProg *prog, Band *band) {
     return false;
 
   /* Number of dimensions which are loops for all statements in this band. */
-  int nloops = 1;
+  unsigned nloops = 1;
   for (unsigned depth = band->loop->depth + 1;
        depth < band->loop->depth + band->width; depth++) {
     unsigned j;

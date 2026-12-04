@@ -32,7 +32,8 @@
 #define LB 1
 #define NB 2
 
-static PipMatrix *pip_matrix_populate(int64_t **cst, int nrows, int ncols);
+static PipMatrix *pip_matrix_populate(int64_t **cst, unsigned nrows,
+                                      unsigned ncols);
 
 /*
  * Allocate with a max size of max_rows and max_cols;
@@ -99,7 +100,7 @@ void pluto_constraints_free(PlutoConstraints *cst) {
   free(cst->val);
   free(cst->is_eq);
   if (cst->names) {
-    for (int i = 0; i < (int)cst->ncols - 1; i++) {
+    for (unsigned i = 0; i < cst->ncols - 1; i++) {
       free(cst->names[i]);
     }
     free(cst->names);
@@ -112,7 +113,8 @@ void pluto_constraints_free(PlutoConstraints *cst) {
 }
 
 /* Non-destructive resize */
-void pluto_constraints_resize(PlutoConstraints *cst, int nrows, int ncols) {
+void pluto_constraints_resize(PlutoConstraints *cst, unsigned nrows,
+                              unsigned ncols) {
   pluto_constraints_resize_single(cst, nrows, ncols);
 
   if (cst->next != NULL) {
@@ -146,14 +148,14 @@ void pluto_constraints_resize_single(PlutoConstraints *cst, unsigned nrows,
   free(cst->is_eq);
 
   if (cst->names) {
-    for (int i = ncols - 1; i < (int)cst->ncols - 1; i++) {
+    for (unsigned i = ncols - 1; i < cst->ncols - 1; i++) {
       free(cst->names[i]);
     }
   }
 
   if (cst->names) {
     cst->names = (char **)realloc(cst->names, (ncols - 1) * sizeof(char *));
-    for (int i = cst->ncols - 1; i < (int)ncols - 1; i++) {
+    for (unsigned i = cst->ncols - 1; i < ncols - 1; i++) {
       cst->names[i] = NULL;
     }
   }
@@ -244,7 +246,7 @@ PlutoConstraints *farkas_lemma_affine(const PlutoConstraints *dom,
       idom->ncols + idom->nrows, phi->ncols + idom->nrows, context);
   farkas->nrows = idom->ncols + idom->nrows;
 
-  int farkas_offset = phi->ncols - 1;
+  unsigned farkas_offset = phi->ncols - 1;
 
   /* First idom->ncols equalities */
   for (unsigned i = 0; i < idom->ncols; i++) {
@@ -295,7 +297,7 @@ PlutoConstraints *pluto_constraints_add(PlutoConstraints *cst1,
     cst1->nrows = cst1->nrows + cst2->nrows;
   }
 
-  for (int i = 0; i < (int)cst2->nrows; i++) {
+  for (unsigned i = 0; i < cst2->nrows; i++) {
     memcpy(cst1->val[(int)cst1->nrows - (int)cst2->nrows + i], cst2->val[i],
            cst1->ncols * sizeof(int64_t));
   }
@@ -310,11 +312,11 @@ PlutoConstraints *pluto_constraints_add(PlutoConstraints *cst1,
 struct row_info {
   int64_t *row;
   short is_eq;
-  int ncols;
+  unsigned ncols;
 };
 
 static int row_compar(const void *e1, const void *e2) {
-  int i, ncols;
+  unsigned i, ncols;
   int64_t *row1, *row2;
   struct row_info *u1, *u2;
 
@@ -627,7 +629,7 @@ PlutoConstraints *pluto_constraints_dup(const PlutoConstraints *src) {
 
 static void pluto_constraints_print_single(FILE *fp,
                                            const PlutoConstraints *cst,
-                                           int set_num) {
+                                           unsigned set_num) {
   if (cst == NULL)
     return;
 
@@ -671,7 +673,7 @@ pluto_constraints_print_polylib_without_num(FILE *fp,
 
 void pluto_constraints_print_polylib(FILE *fp,
                                      const PlutoConstraints *const cst) {
-  int num;
+  unsigned num;
 
   num = pluto_constraints_num_in_list(cst);
   if (num >= 2)
@@ -732,8 +734,8 @@ PlutoConstraints *pluto_constraints_read(FILE *fp, PlutoContext *context) {
 
 static void pluto_constraints_compact_print_single(FILE *fp,
                                                    const PlutoConstraints *cst,
-                                                   int set_num) {
-  int i, j, nrows, ncols;
+                                                   unsigned set_num) {
+  unsigned i, j, nrows, ncols;
 
   if (cst == NULL) {
     return;
@@ -802,10 +804,10 @@ void pluto_constraints_compact_print(FILE *fp, const PlutoConstraints *cst) {
 }
 
 void pluto_constraints_pretty_print(FILE *fp, const PlutoConstraints *cst) {
-  int i, j;
+  unsigned i, j;
 
-  int nrows = cst->nrows;
-  int ncols = cst->ncols;
+  unsigned nrows = cst->nrows;
+  unsigned ncols = cst->ncols;
 
   assert(cst->next == NULL);
 
@@ -861,10 +863,10 @@ void pluto_constraints_pretty_print(FILE *fp, const PlutoConstraints *cst) {
 }
 
 void pluto_constraints_cplex_print(FILE *fp, const PlutoConstraints *cst) {
-  int i;
+  unsigned i;
 
-  int nrows = cst->nrows;
-  int ncols = cst->ncols;
+  unsigned nrows = cst->nrows;
+  unsigned ncols = cst->ncols;
 
   assert(cst->next == NULL);
 
@@ -874,7 +876,7 @@ void pluto_constraints_cplex_print(FILE *fp, const PlutoConstraints *cst) {
 
   for (i = 0; i < nrows; i++) {
     int first = 1;
-    for (int j = 0; j < ncols; j++) {
+    for (unsigned j = 0; j < ncols; j++) {
       if (j == ncols - 1) {
         /* constant */
         /* Not supported in CPLEX format */
@@ -931,7 +933,8 @@ PlutoMatrix *pluto_constraints_to_pip_matrix(const PlutoConstraints *cst,
 /* Use PIP to solve these constraints (solves for the first element
  * if it's a list of constraints) */
 int64_t *pluto_constraints_lexmin_pip(const PlutoConstraints *cst, int negvar) {
-  int bignum, i;
+  int bignum;
+  unsigned i;
   PipMatrix *domain, *pip_context;
   PipQuast *solution;
   PipOptions *pipOptions;
@@ -1010,7 +1013,7 @@ int64_t *pluto_constraints_lexmin(const PlutoConstraints *cst, int negvar) {
 static void
 set_glpk_constraints_from_pluto_constraints(glp_prob *lp,
                                             const PlutoConstraints *cst) {
-  int i, j, k, nrows, ncols, non_zero;
+  unsigned i, j, k, nrows, ncols, non_zero;
   int *row, *col;
   double *coeff;
 
@@ -1181,10 +1184,11 @@ static double *pluto_mip_scale_solutions_glpk(glp_prob *ilp,
 }
 
 static glp_prob *get_scaling_lp_glpk(double *fpsol, int num_sols, double **val,
-                                     int **index, int npar, int num_ccs,
+                                     int **index, unsigned npar, int num_ccs,
                                      PlutoContext *context) {
   PlutoOptions *options = context->options;
-  int i, num_rows, num_sols_to_be_scaled, col_num;
+  int i, col_num;
+  unsigned num_rows, num_sols_to_be_scaled;
   glp_prob *lp;
 
   /* The first npar+1 elements in the LP solution (corresponding to u and w)
@@ -1233,7 +1237,7 @@ static glp_prob *get_scaling_lp_glpk(double *fpsol, int num_sols, double **val,
 
 static void set_glpk_objective_from_pluto_matrix(glp_prob *lp,
                                                  PlutoMatrix *obj) {
-  int j;
+  unsigned j;
   for (j = 0; j < obj->ncols; j++) {
     glp_set_obj_coef(lp, j + 1, (double)obj->val[0][j]);
   }
@@ -1243,9 +1247,10 @@ static void set_glpk_objective_from_pluto_matrix(glp_prob *lp,
  * for scaling solutions to integers. */
 int64_t *pluto_prog_constraints_lexmin_glpk(const PlutoConstraints *cst,
                                             PlutoMatrix *obj, double **val,
-                                            int **index, int npar,
+                                            int **index, unsigned npar,
                                             int num_ccs) {
-  int i, j, is_unsat, num_sols;
+  int j, is_unsat, num_sols;
+  unsigned i;
   int64_t *sol;
   double *fpsol, *scale_sols;
   PlutoContext *context = cst->context;
@@ -1342,7 +1347,8 @@ double *pluto_fcg_constraints_lexmin_glpk(const PlutoConstraints *cst,
   PlutoOptions *options = cst->context->options;
   glp_prob *lp;
   double *sol;
-  int i, is_unsat;
+  int is_unsat;
+  unsigned i;
 
   lp = glp_create_prob();
 
@@ -1461,13 +1467,13 @@ void pluto_constraints_remove_dim(PlutoConstraints *cst, int pos) {
     free(cst->names[pos]);
 
   for (unsigned i = 0; i < cst->nrows; i++) {
-    for (int j = pos; j < (int)cst->ncols - 1; j++) {
+    for (unsigned j = pos; j < cst->ncols - 1; j++) {
       cst->val[i][j] = cst->val[i][j + 1];
     }
   }
 
-  for (int j = pos; j < (int)cst->ncols - 1; j++) {
-    if (cst->names && j < (int)cst->ncols - 2) {
+  for (unsigned j = pos; j < cst->ncols - 1; j++) {
+    if (cst->names && j < cst->ncols - 2) {
       cst->names[j] = cst->names[j + 1];
     }
   }
@@ -1483,9 +1489,9 @@ void pluto_constraints_remove_dim(PlutoConstraints *cst, int pos) {
 }
 
 /* Normalize row by its gcd */
-void pluto_constraints_normalize_row(PlutoConstraints *cst, int pos) {
+void pluto_constraints_normalize_row(PlutoConstraints *cst, unsigned pos) {
   assert(cst->next == NULL);
-  assert(pos >= 0 && pos <= (int)cst->nrows - 1);
+  assert(pos < cst->nrows);
 
   int64_t rowgcd = 0;
   for (unsigned j = 0; j < cst->ncols; j++) {
@@ -1501,7 +1507,8 @@ void pluto_constraints_normalize_row(PlutoConstraints *cst, int pos) {
 /* Add a variable; resize if necessary; initialize to zero */
 void pluto_constraints_add_dim(PlutoConstraints *cst, int pos,
                                const char *name) {
-  int i, j;
+  int j;
+  unsigned i;
 
   /* Has to be a new variable */
   assert(pos >= 0 && pos <= cst->ncols - 1);
@@ -1547,8 +1554,9 @@ void pluto_constraints_add_leading_dims(PlutoConstraints *cst, int num_dims) {
   }
 }
 /* Add a lower bound for variable 'varnum'; varnum is 0-indexed */
-void pluto_constraints_add_lb(PlutoConstraints *cst, int varnum, int64_t lb) {
-  assert(varnum >= 0 && varnum <= cst->ncols - 2);
+void pluto_constraints_add_lb(PlutoConstraints *cst, unsigned varnum,
+                              int64_t lb) {
+  assert(varnum <= cst->ncols - 2);
 
   pluto_constraints_add_inequality(cst);
 
@@ -1560,8 +1568,9 @@ void pluto_constraints_add_lb(PlutoConstraints *cst, int varnum, int64_t lb) {
 }
 
 /* Add an upper bound for variable 'varnum'; varnum is 0-indexed */
-void pluto_constraints_add_ub(PlutoConstraints *cst, int varnum, int64_t ub) {
-  assert(varnum >= 0 && varnum <= cst->ncols - 2);
+void pluto_constraints_add_ub(PlutoConstraints *cst, unsigned varnum,
+                              int64_t ub) {
+  assert(varnum <= cst->ncols - 2);
 
   pluto_constraints_add_inequality(cst);
 
@@ -1573,8 +1582,9 @@ void pluto_constraints_add_ub(PlutoConstraints *cst, int varnum, int64_t ub) {
 }
 
 /* Set a value for a variable; varnum is 0-indexed */
-void pluto_constraints_set_var(PlutoConstraints *cst, int varnum, int64_t val) {
-  assert(varnum >= 0 && varnum <= cst->ncols - 2);
+void pluto_constraints_set_var(PlutoConstraints *cst, unsigned varnum,
+                               int64_t val) {
+  assert(varnum <= cst->ncols - 2);
 
   pluto_constraints_add_equality(cst);
 
@@ -1586,8 +1596,9 @@ void pluto_constraints_set_var(PlutoConstraints *cst, int varnum, int64_t val) {
 }
 
 /* Populate a PIP matrix */
-static PipMatrix *pip_matrix_populate(int64_t **cst, int nrows, int ncols) {
-  int i, j;
+static PipMatrix *pip_matrix_populate(int64_t **cst, unsigned nrows,
+                                      unsigned ncols) {
+  unsigned i, j;
   PipMatrix *matrix;
   Entier *p;
 
@@ -1603,8 +1614,8 @@ static PipMatrix *pip_matrix_populate(int64_t **cst, int nrows, int ncols) {
 }
 
 PlutoConstraints *pluto_constraints_select_row(const PlutoConstraints *cst,
-                                               int pos) {
-  int j;
+                                               unsigned pos) {
+  unsigned j;
 
   PlutoConstraints *row = pluto_constraints_alloc(1, cst->ncols, cst->context);
   row->is_eq[0] = cst->is_eq[pos];
@@ -1618,10 +1629,10 @@ PlutoConstraints *pluto_constraints_select_row(const PlutoConstraints *cst,
 /*
  * Negate a single row in cst.
  */
-void pluto_constraints_negate_row(PlutoConstraints *cst, int pos) {
+void pluto_constraints_negate_row(PlutoConstraints *cst, unsigned pos) {
   assert(cst->next == NULL);
 
-  int j;
+  unsigned j;
 
   for (j = 0; j < cst->ncols; j++) {
     cst->val[pos][j] = -cst->val[pos][j];
@@ -1633,7 +1644,7 @@ void pluto_constraints_negate_row(PlutoConstraints *cst, int pos) {
  * single PlutoConstraints in a list */
 PlutoConstraints *
 pluto_constraints_to_pure_inequalities_single(const PlutoConstraints *cst) {
-  int i, j;
+  unsigned i, j;
 
   PlutoConstraints *ineq = pluto_constraints_dup_single(cst);
 
@@ -1700,8 +1711,8 @@ static void pluto_constraints_project_out_single(PlutoConstraints *cst,
   pluto_matrix_free(func);
 }
 
-void pluto_constraints_interchange_cols(PlutoConstraints *cst, int col1,
-                                        int col2) {
+void pluto_constraints_interchange_cols(PlutoConstraints *cst, unsigned col1,
+                                        unsigned col2) {
   if (col1 == col2)
     return;
 
@@ -1716,7 +1727,7 @@ void pluto_constraints_interchange_cols(PlutoConstraints *cst, int col1,
   }
 }
 
-int pluto_constraints_num_in_list(const PlutoConstraints *const cst) {
+unsigned pluto_constraints_num_in_list(const PlutoConstraints *const cst) {
   if (cst == NULL)
     return 0;
 
@@ -1771,9 +1782,10 @@ pluto_constraints_unionize_simple(PlutoConstraints *cst1,
 
 /* Get the lower bound for the pos^th variable if it's a (single) constant:
  * return 1 if constant, 0 otherwise */
-int pluto_constraints_get_const_lb(const PlutoConstraints *cnst, int pos,
+int pluto_constraints_get_const_lb(const PlutoConstraints *cnst, unsigned pos,
                                    int64_t *lb) {
-  int i, retval;
+  int retval;
+  unsigned i;
 
   PlutoConstraints *cst = pluto_constraints_dup(cnst);
 
@@ -1807,9 +1819,10 @@ int pluto_constraints_get_const_lb(const PlutoConstraints *cnst, int pos,
 
 /* Get the upper bound for the pos^th variable if it's a (single) constant:
  * return 0 if not constant, 1 otherwise */
-int pluto_constraints_get_const_ub(const PlutoConstraints *cnst, int pos,
+int pluto_constraints_get_const_ub(const PlutoConstraints *cnst, unsigned pos,
                                    int64_t *ub) {
-  int i, retval;
+  int retval;
+  unsigned i;
 
   PlutoConstraints *cst = pluto_constraints_dup(cnst);
 
@@ -1842,7 +1855,7 @@ int pluto_constraints_get_const_ub(const PlutoConstraints *cnst, int pos,
 }
 
 void pluto_constraints_remove_names_single(PlutoConstraints *cst) {
-  int i;
+  unsigned i;
 
   if (cst->names) {
     for (i = 0; i < cst->ncols - 1; i++) {
@@ -1857,7 +1870,7 @@ void pluto_constraints_remove_names_single(PlutoConstraints *cst) {
  * Existing names, if any, are freed
  */
 void pluto_constraints_set_names(PlutoConstraints *cst, char **names) {
-  int i;
+  unsigned i;
 
   if (cst->names) {
     for (i = 0; i < cst->ncols - 1; i++) {
@@ -1877,8 +1890,8 @@ void pluto_constraints_set_names(PlutoConstraints *cst, char **names) {
 }
 
 void pluto_constraints_set_names_range(PlutoConstraints *cst, char **names,
-                                       int dest_offset, int src_offset,
-                                       int num) {
+                                       unsigned dest_offset,
+                                       unsigned src_offset, int num) {
   int i;
 
   if (num == 0)
@@ -1914,7 +1927,7 @@ void pluto_constraints_set_names_range(PlutoConstraints *cst, char **names,
  * FIXME: update it for constraints with equalities
  */
 int pluto_constraints_best_elim_candidate(const PlutoConstraints *cst,
-                                          int max_elim) {
+                                          unsigned max_elim) {
   int64_t **csm;
   int64_t i, j, ub, lb, nb, num_eq, cost;
 
@@ -1973,8 +1986,9 @@ PlutoConstraints *pluto_hyperplane_get_negative_half_space(Hyperplane *h) {
 
 /* Returns the number of non-zero elements in the
  * constraint matrix, excluding the constant term */
-int pluto_constraints_get_num_non_zero_coeffs(const PlutoConstraints *cst) {
-  int nrows, ncols, non_zeros, i, j;
+unsigned
+pluto_constraints_get_num_non_zero_coeffs(const PlutoConstraints *cst) {
+  unsigned nrows, ncols, non_zeros, i, j;
 
   nrows = cst->nrows;
   ncols = cst->ncols;
@@ -2001,7 +2015,7 @@ int pluto_constraints_get_num_non_zero_coeffs(const PlutoConstraints *cst) {
  * Uses Gaussian elimination if there is an equality involving the variable
  */
 void fourier_motzkin_eliminate_smart(PlutoConstraints *cst, unsigned pos) {
-  int i, r, k, l, p, q;
+  unsigned i, r, k, l, p, q;
   int64_t lb, ub, nb;
   int *bound;
 
@@ -2095,11 +2109,10 @@ void fourier_motzkin_eliminate_smart(PlutoConstraints *cst, unsigned pos) {
     fourier_motzkin_eliminate(cst->next, pos);
 }
 
-void pluto_constraints_gaussian_eliminate(PlutoConstraints *cst, int pos) {
-  int r, r2, c;
+void pluto_constraints_gaussian_eliminate(PlutoConstraints *cst, unsigned pos) {
+  unsigned r, r2, c;
   int factor1, factor2;
 
-  assert(pos >= 0);
   assert(pos <= cst->ncols - 2);
 
   for (r = 0; r < cst->nrows; r++) {

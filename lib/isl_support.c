@@ -197,7 +197,8 @@ static __isl_give isl_map *map_project_onto_out_dim(__isl_take isl_map *map,
 
 /* Is "map" single-valued along its output dimension at "pos"?
  */
-isl_bool pluto_isl_map_dim_is_single_valued(__isl_keep isl_map *map, int pos) {
+isl_bool pluto_isl_map_dim_is_single_valued(__isl_keep isl_map *map,
+                                            unsigned pos) {
   isl_map *proj = map_project_onto_out_dim(isl_map_copy(map), pos);
   isl_bool sv = isl_map_is_single_valued(proj);
   isl_map_free(proj);
@@ -210,7 +211,7 @@ isl_bool pluto_isl_map_dim_is_single_valued(__isl_keep isl_map *map, int pos) {
  * dimension.
  */
 __isl_give isl_pw_aff *pluto_isl_pw_aff_from_map_dim(__isl_keep isl_map *map,
-                                                     int pos) {
+                                                     unsigned pos) {
   isl_map *proj = map_project_onto_out_dim(isl_map_copy(map), pos);
   isl_pw_multi_aff *pma = isl_pw_multi_aff_from_map(proj);
   isl_pw_aff *pa = isl_pw_multi_aff_get_at(pma, 0);

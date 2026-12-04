@@ -24,7 +24,8 @@
 #include "program.h"
 
 /// Sink statement (domain); depth: 0-indexed.
-void pluto_sink_statement(Stmt *stmt, int depth, int val, PlutoProg *prog) {
+void pluto_sink_statement(Stmt *stmt, unsigned depth, int val,
+                          PlutoProg *prog) {
   assert(stmt->dim == stmt->domain->ncols - prog->npar - 1);
 
   char iter[13];
@@ -37,7 +38,7 @@ void pluto_sink_statement(Stmt *stmt, int depth, int val, PlutoProg *prog) {
 }
 
 /// Interchange loops for a stmt.
-void pluto_stmt_loop_interchange(Stmt *stmt, int level1, int level2) {
+void pluto_stmt_loop_interchange(Stmt *stmt, unsigned level1, unsigned level2) {
   for (unsigned j = 0; j < stmt->trans->ncols; j++) {
     int64_t tmp = stmt->trans->val[level1][j];
     stmt->trans->val[level1][j] = stmt->trans->val[level2][j];

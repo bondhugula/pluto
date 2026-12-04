@@ -47,7 +47,7 @@ static inline void check_error_gurobi(GRBmodel *lp, int error) {
 static double *get_gurobi_objective_from_pluto_matrix(PlutoMatrix *obj) {
   assert(obj->nrows == 1);
   double *grb_obj = (double *)malloc(sizeof(double) * (obj->ncols));
-  for (int j = 0; j < obj->ncols; j++) {
+  for (unsigned j = 0; j < obj->ncols; j++) {
     grb_obj[j] = (double)(obj->val[0][j]);
   }
   return grb_obj;
@@ -58,16 +58,16 @@ static double *get_gurobi_objective_from_pluto_matrix(PlutoMatrix *obj) {
 static void
 set_gurobi_constraints_from_pluto_constraints(GRBmodel *lp,
                                               const PlutoConstraints *cst) {
-  int nrows = cst->nrows;
-  int ncols = cst->ncols - 1;
+  unsigned nrows = cst->nrows;
+  unsigned ncols = cst->ncols - 1;
 
   int *index = (int *)malloc((ncols) * sizeof(int));
   double *value = (double *)malloc((ncols) * sizeof(double));
 
   /* Populate the constraints row by row. */
-  for (int i = 0; i < nrows; i++) {
-    int k = 0;
-    for (int j = 0; j < ncols; j++) {
+  for (unsigned i = 0; i < nrows; i++) {
+    unsigned k = 0;
+    for (unsigned j = 0; j < ncols; j++) {
       if (cst->val[i][j] != 0) {
         index[k] = j;
         value[k] = (double)cst->val[i][j];
@@ -180,7 +180,8 @@ static bool pluto_constraints_solve_gurobi(GRBmodel *lp, double tol,
 
 /// Returns the objective array for scaling MIP. The objective is to reduce the
 /// sum of the scaling factors of each connected component.
-static double *get_gurobi_scaling_obj(int num_ccs, int num_sols_to_be_scaled) {
+static double *get_gurobi_scaling_obj(int num_ccs,
+                                      unsigned num_sols_to_be_scaled) {
   int nvars = num_sols_to_be_scaled + num_ccs;
   double *obj = (double *)malloc(nvars * sizeof(double));
   for (int i = 0; i < num_ccs; i++) {
@@ -224,8 +225,8 @@ static double *pluto_mip_scale_solutions_gurobi(GRBmodel *lp,
 
 /// Constructs a gurobi model for scaling MIP. Assumes that the CSR matrices are
 /// indexed from 1 instead of 0.
-static GRBmodel *get_scaling_lp_gurobi(double *fpsol, int num_sols,
-                                       double **val, int **index, int npar,
+static GRBmodel *get_scaling_lp_gurobi(double *fpsol, unsigned num_sols,
+                                       double **val, int **index, unsigned npar,
                                        int num_ccs, GRBenv *env) {
   GRBmodel *lp = NULL;
 
@@ -250,7 +251,7 @@ static GRBmodel *get_scaling_lp_gurobi(double *fpsol, int num_sols,
   free(lb);
   free(vtype);
 
-  for (int i = npar + 1; i < num_sols; i++) {
+  for (unsigned i = npar + 1; i < num_sols; i++) {
     int col_num = i - npar - 1 + num_ccs;
     if (fabs(fpsol[i]) > 1e-7) {
       val[i - npar - 1][1] = fpsol[i];
@@ -295,9 +296,9 @@ static int64_t get_max_scale_factor(double *sol, int num_ccs) {
 /// bounded; else it returns null.
 int64_t *pluto_prog_constraints_lexmin_gurobi(const PlutoConstraints *cst,
                                               PlutoMatrix *obj, double **val,
-                                              int **index, int npar,
+                                              int **index, unsigned npar,
                                               int num_ccs) {
-  int num_vars = cst->ncols - 1;
+  unsigned num_vars = cst->ncols - 1;
 
   GRBenv *env = NULL;
   GRBmodel *lp = NULL;
@@ -320,7 +321,7 @@ int64_t *pluto_prog_constraints_lexmin_gurobi(const PlutoConstraints *cst,
   /* Set integer constraints on all variables of the ILP. */
   if (!options->lp) {
     vtype = (char *)malloc(sizeof(char) * num_vars);
-    for (int i = 0; i < num_vars; i++) {
+    for (unsigned i = 0; i < num_vars; i++) {
       vtype[i] = GRB_INTEGER;
     }
   }
@@ -351,7 +352,7 @@ int64_t *pluto_prog_constraints_lexmin_gurobi(const PlutoConstraints *cst,
   int64_t *sol;
   if (options->lp) {
     double *fpsol = get_lp_solution_from_gurobi_problem(lp, context);
-    int num_sols = num_vars;
+    unsigned num_sols = num_vars;
     GRBfreemodel(lp);
 
     lp = get_scaling_lp_gurobi(fpsol, num_sols, val, index, npar, num_ccs, env);
@@ -365,13 +366,13 @@ int64_t *pluto_prog_constraints_lexmin_gurobi(const PlutoConstraints *cst,
     int64_t max_scale_factor = get_max_scale_factor(scale_sols, num_ccs);
 
     sol = (int64_t *)malloc(sizeof(int64_t) * num_sols);
-    for (int i = 0; i < npar + 1; i++) {
+    for (unsigned i = 0; i < npar + 1; i++) {
       sol[i] = max_scale_factor * (int64_t)round(fpsol[i]);
     }
 
     int col_iter = num_ccs;
 
-    for (int i = npar + 1; i < cst->ncols - 1; i++) {
+    for (unsigned i = npar + 1; i < cst->ncols - 1; i++) {
       double x = scale_sols[col_iter++];
       PLUTO_DEBUG(printf("c%d = %ld, ", i, (int64_t)round(x)););
       sol[i] = (int64_t)round(x);
@@ -403,7 +404,7 @@ double *pluto_fcg_constraints_lexmin_gurobi(const PlutoConstraints *cst,
   PlutoContext *context = cst->context;
   PlutoOptions *options = context->options;
 
-  int num_vars = cst->ncols - 1;
+  unsigned num_vars = cst->ncols - 1;
 
   double *grb_obj = get_gurobi_objective_from_pluto_matrix(obj);
 
@@ -412,7 +413,7 @@ double *pluto_fcg_constraints_lexmin_gurobi(const PlutoConstraints *cst,
   /* Set integer constraints on all variables of the ILP. */
   if (!options->lp) {
     vtype = (char *)malloc(sizeof(char) * num_vars);
-    for (int i = 0; i < num_vars; i++) {
+    for (unsigned i = 0; i < num_vars; i++) {
       vtype[i] = GRB_INTEGER;
     }
   }

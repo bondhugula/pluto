@@ -27,9 +27,10 @@ int pluto_loop_is_vectorizable(Ploop *loop, PlutoProg *prog);
 Band **get_per_stmt_band(Band *band, unsigned *nstmt_bands);
 
 Band **fuse_per_stmt_bands(Band **per_stmt_bands, unsigned nbands,
-                           int num_tiled_levels, unsigned *num_fused_bands,
+                           unsigned num_tiled_levels, unsigned *num_fused_bands,
                            PlutoContext *context);
-Ploop *get_best_vectorizable_loop(Ploop **loops, int nloops, PlutoProg *prog);
+Ploop *get_best_vectorizable_loop(Ploop **loops, unsigned nloops,
+                                  PlutoProg *prog);
 unsigned get_dimensional_reuse(Ploop *loop);
 #if defined(__cplusplus)
 }

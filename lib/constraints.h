@@ -69,7 +69,7 @@ PlutoConstraints *pluto_constraints_alloc(int max_rows, int max_cols,
                                           PlutoContext *context);
 void pluto_constraints_free(PlutoConstraints *);
 PlutoConstraints *pluto_constraints_from_equalities(const PlutoMatrix *mat);
-void pluto_constraints_resize(PlutoConstraints *, int, int);
+void pluto_constraints_resize(PlutoConstraints *, unsigned, unsigned);
 void pluto_constraints_resize_single(PlutoConstraints *cst, unsigned nrows,
                                      unsigned ncols);
 PlutoConstraints *pluto_constraints_copy(PlutoConstraints *dest,
@@ -104,16 +104,19 @@ void pluto_constraints_add_leading_dims(PlutoConstraints *cst, int num_dims);
 void pluto_constraints_remove_row(PlutoConstraints *, unsigned);
 void pluto_constraints_remove_dim(PlutoConstraints *, int);
 
-void pluto_constraints_add_lb(PlutoConstraints *cst, int varnum, int64_t lb);
-void pluto_constraints_add_ub(PlutoConstraints *cst, int varnum, int64_t ub);
-void pluto_constraints_set_var(PlutoConstraints *cst, int varnum, int64_t val);
+void pluto_constraints_add_lb(PlutoConstraints *cst, unsigned varnum,
+                              int64_t lb);
+void pluto_constraints_add_ub(PlutoConstraints *cst, unsigned varnum,
+                              int64_t ub);
+void pluto_constraints_set_var(PlutoConstraints *cst, unsigned varnum,
+                               int64_t val);
 
-void pluto_constraints_normalize_row(PlutoConstraints *cst, int pos);
+void pluto_constraints_normalize_row(PlutoConstraints *cst, unsigned pos);
 PlutoConstraints *pluto_constraints_select_row(const PlutoConstraints *cst,
-                                               int pos);
-void pluto_constraints_negate_row(PlutoConstraints *cst, int pos);
-void pluto_constraints_interchange_cols(PlutoConstraints *cst, int col1,
-                                        int col2);
+                                               unsigned pos);
+void pluto_constraints_negate_row(PlutoConstraints *cst, unsigned pos);
+void pluto_constraints_interchange_cols(PlutoConstraints *cst, unsigned col1,
+                                        unsigned col2);
 
 PlutoConstraints *pluto_constraints_read(FILE *fp, PlutoContext *context);
 
@@ -125,7 +128,7 @@ PlutoMatrix *pluto_constraints_to_matrix(const PlutoConstraints *cst);
 PlutoConstraints *pluto_constraints_image(const PlutoConstraints *cst,
                                           const PlutoMatrix *func);
 
-int pluto_constraints_num_in_list(const PlutoConstraints *const cst);
+unsigned pluto_constraints_num_in_list(const PlutoConstraints *const cst);
 
 PlutoConstraints *pluto_constraints_intersection(const PlutoConstraints *cst1,
                                                  const PlutoConstraints *cst2);
@@ -144,9 +147,9 @@ pluto_constraints_unionize_simple(PlutoConstraints *cst1,
 PlutoConstraints *pluto_constraints_intersect_isl(PlutoConstraints *cst1,
                                                   const PlutoConstraints *cst2);
 
-int pluto_constraints_get_const_ub(const PlutoConstraints *cnst, int pos,
+int pluto_constraints_get_const_ub(const PlutoConstraints *cnst, unsigned pos,
                                    int64_t *ub);
-int pluto_constraints_get_const_lb(const PlutoConstraints *cnst, int pos,
+int pluto_constraints_get_const_lb(const PlutoConstraints *cnst, unsigned pos,
                                    int64_t *lb);
 
 int pluto_constraints_is_empty(const PlutoConstraints *cst);
@@ -156,8 +159,8 @@ int pluto_constraints_are_equal(const PlutoConstraints *cst1,
 PlutoConstraints *pluto_constraints_empty(int ncols, PlutoContext *context);
 void pluto_constraints_set_names(PlutoConstraints *cst, char **names);
 void pluto_constraints_set_names_range(PlutoConstraints *cst, char **names,
-                                       int dest_offset, int src_offset,
-                                       int num);
+                                       unsigned dest_offset,
+                                       unsigned src_offset, int num);
 
 __isl_give isl_set *isl_set_from_pluto_constraints(const PlutoConstraints *cst,
                                                    isl_ctx *ctx);
@@ -175,11 +178,12 @@ int isl_basic_map_to_pluto_constraints_func_arg(__isl_take isl_basic_map *bmap,
                                                 void *user);
 __isl_give isl_basic_map *
 isl_basic_map_from_pluto_constraints(isl_ctx *ctx, const PlutoConstraints *cst,
-                                     int n_in, int n_out, int n_par);
+                                     unsigned n_in, unsigned n_out,
+                                     unsigned n_par);
 void pluto_constraints_remove_names_single(PlutoConstraints *cst);
 
 int pluto_constraints_best_elim_candidate(const PlutoConstraints *cst,
-                                          int max_elim);
+                                          unsigned max_elim);
 isl_stat isl_map_count(__isl_take isl_map *map, void *user);
 PlutoMatrix *isl_map_to_pluto_func(isl_map *map, int stmt_dim, int npar,
                                    PlutoContext *context);
@@ -189,13 +193,14 @@ PlutoConstraints *pluto_hyperplane_get_non_negative_half_space(Hyperplane *h);
 void pluto_constraints_cplex_print(FILE *fp, const PlutoConstraints *cst);
 PlutoConstraints *farkas_lemma_affine(const PlutoConstraints *dom,
                                       const PlutoMatrix *phi);
-void pluto_constraints_gaussian_eliminate(PlutoConstraints *cst, int pos);
+void pluto_constraints_gaussian_eliminate(PlutoConstraints *cst, unsigned pos);
 
-int pluto_constraints_get_num_non_zero_coeffs(const PlutoConstraints *cst);
+unsigned pluto_constraints_get_num_non_zero_coeffs(const PlutoConstraints *cst);
 #ifdef GLPK
 int64_t *pluto_prog_constraints_lexmin_glpk(const PlutoConstraints *cst,
                                             PlutoMatrix *obj, double **val,
-                                            int **index, int npar, int num_ccs);
+                                            int **index, unsigned npar,
+                                            int num_ccs);
 double *pluto_fcg_constraints_lexmin_glpk(const PlutoConstraints *cst,
                                           PlutoMatrix *obj);
 #endif
@@ -203,7 +208,7 @@ double *pluto_fcg_constraints_lexmin_glpk(const PlutoConstraints *cst,
 #ifdef GUROBI
 int64_t *pluto_prog_constraints_lexmin_gurobi(const PlutoConstraints *cst,
                                               PlutoMatrix *obj, double **val,
-                                              int **index, int npar,
+                                              int **index, unsigned npar,
                                               int num_ccs);
 double *pluto_fcg_constraints_lexmin_gurobi(const PlutoConstraints *cst,
                                             PlutoMatrix *obj);

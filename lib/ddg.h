@@ -20,13 +20,13 @@ typedef struct plutoContext PlutoContext;
 /* Vertex of a graph */
 struct vertex {
   /* In PLUTO code, the id here is the same as the Stmt ID */
-  int id;
+  unsigned id;
   int vn;
   int fn;
 
   /* This gives the offset of the Statement in the FCG. In the
    * FCG this field will give the id of the statement */
-  int fcg_stmt_offset;
+  unsigned fcg_stmt_offset;
   /* Id of the SCC this vertex belongs to */
   int scc_id;
   /* Id of the Connected Component this vertex belongs to */
@@ -36,13 +36,13 @@ typedef struct vertex Vertex;
 
 struct scc {
   /* Number of vertices in it */
-  int size;
+  unsigned size;
 
   /* Maximum dimensionality of the statements in this SCC */
   unsigned max_dim;
 
   /* Id of this SCC */
-  int id;
+  unsigned id;
 
   /* Stmt IDs of the vertices in the SCC */
   int *vertices;
@@ -56,7 +56,7 @@ struct scc {
 
   /* Points to the first vertex in the FCG corresponding to this scc,
    * when used with the SCC-based clustering heuristic */
-  int fcg_scc_offset;
+  unsigned fcg_scc_offset;
 
   /* True if the SCC is coloured with the current colour, else false. */
   bool is_scc_coloured;
@@ -75,10 +75,10 @@ struct graph {
    * the list of statements in the order they appear in Stmt *stmts with the ID
    * of a vertex being the same as the statement ID. */
   Vertex *vertices;
-  int nVertices;
+  unsigned nVertices;
 
   /* Number of vertices that have already been coloured */
-  int num_coloured_vertices;
+  unsigned num_coloured_vertices;
 
   /* Adjacency matrix */
   PlutoMatrix *adj;
@@ -100,7 +100,7 @@ typedef struct graph Graph;
 extern "C" {
 #endif
 
-Graph *graph_alloc(int nVertices, PlutoContext *context);
+Graph *graph_alloc(unsigned nVertices, PlutoContext *context);
 void graph_free(Graph *g);
 void graph_print_sccs(Graph *g);
 void dfs_for_scc(Graph *g);
@@ -110,7 +110,7 @@ void dfs(Graph *g);
 void dfs_vertex(Graph *g, Vertex *v, int *time);
 void compute_transitive_closure(Graph *g);
 
-bool is_adjacent(Graph *, int, int);
+bool is_adjacent(Graph *, unsigned, unsigned);
 void compute_scc_vertices(Graph *ddg);
 void print_scc_vertices(int scc_id, Graph *g);
 void free_scc_vertices(Graph *ddg);

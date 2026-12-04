@@ -25,9 +25,10 @@
 
 /* Read tile sizes from file tile.sizes */
 static int read_tile_sizes(int *tile_sizes, int *second_level_tile_size_ratios,
-                           int num_tile_dims, Stmt **stmts, int nstmts,
-                           int firstLoop, PlutoContext *context) {
-  int i, j;
+                           int num_tile_dims, Stmt **stmts, unsigned nstmts,
+                           unsigned firstLoop, PlutoContext *context) {
+  int i;
+  unsigned j;
 
   FILE *tsfile = fopen("tile.sizes", "r");
 
@@ -87,10 +88,10 @@ static int read_tile_sizes(int *tile_sizes, int *second_level_tile_size_ratios,
 static int pluto_diamond_tile_reschedule(PlutoProg *prog) {
   int retval = 0;
 
-  for (int i = 0; i < prog->nstmts; i++) {
+  for (unsigned i = 0; i < prog->nstmts; i++) {
     if (prog->stmts[i]->evicted_hyp) {
       int evicted_hyp_pos = prog->stmts[i]->evicted_hyp_pos;
-      int fl = prog->stmts[i]->dim - prog->stmts[i]->dim_orig;
+      unsigned fl = prog->stmts[i]->dim - prog->stmts[i]->dim_orig;
       PlutoMatrix *evicted_hyp = prog->stmts[i]->evicted_hyp;
       assert(fl + evicted_hyp->ncols == prog->stmts[i]->trans->ncols);
       for (unsigned j = 0; j < evicted_hyp->ncols; j++) {
@@ -109,7 +110,7 @@ static int pluto_diamond_tile_reschedule(PlutoProg *prog) {
 /* Manipulates statement domain and transformation to tile scattering
  * dimensions from firstD to lastD */
 void pluto_tile_band(PlutoProg *prog, Band *band, int *tile_sizes) {
-  int npar = prog->npar;
+  unsigned npar = prog->npar;
 
   unsigned firstD = band->loop->depth;
   unsigned lastD = band->loop->depth + band->width - 1;
@@ -252,8 +253,8 @@ void pluto_tile(PlutoProg *prog) {
   /* Now, we are ready to tile */
   if (options->lt >= 0 && options->ft >= 0) {
     /* User option specified tiling */
-    assert(options->ft <= prog->num_hyperplanes - 1);
-    assert(options->lt <= prog->num_hyperplanes - 1);
+    assert(options->ft < prog->num_hyperplanes);
+    assert(options->lt < prog->num_hyperplanes);
     assert(options->ft <= options->lt);
   }
 
@@ -318,7 +319,7 @@ void pluto_tile(PlutoProg *prog) {
 
 /// Tiles scattering functions for all bands; if tile_second_level is true,
 /// perform another level of tiling.
-void pluto_tile_scattering_dims(PlutoProg *prog, Band **bands, int nbands,
+void pluto_tile_scattering_dims(PlutoProg *prog, Band **bands, unsigned nbands,
                                 bool tile_second_level) {
   int tile_sizes[prog->num_hyperplanes];
   int second_level_tile_size_ratios[prog->num_hyperplanes];
@@ -384,7 +385,7 @@ static bool pluto_create_tile_schedule_band(PlutoProg *prog, Band *band) {
   int loop_depths[band->width];
   loop_depths[0] = band->loop->depth;
   /* Number of dimensions which are loops for all statements in this band. */
-  int nloops = 1;
+  unsigned nloops = 1;
   for (unsigned depth = band->loop->depth + 1;
        depth < band->loop->depth + band->width; depth++) {
     unsigned j;
@@ -419,7 +420,7 @@ static bool pluto_create_tile_schedule_band(PlutoProg *prog, Band *band) {
 
   /* Wavefront satisfies all deps, all inner loops in the band will
    * become parallel */
-  int first = band->loop->depth;
+  unsigned first = band->loop->depth;
 
   if (!options->innerpar) {
     /* Create the wavefront */
@@ -441,7 +442,7 @@ static bool pluto_create_tile_schedule_band(PlutoProg *prog, Band *band) {
    * a complete complex dep satisfaction check since we know that the tile
    * schedule will satisfy the dependences satisfied by all the dimensions
    * that it is a sum of) */
-  for (int i = 0; i < prog->ndeps; i++) {
+  for (unsigned i = 0; i < prog->ndeps; i++) {
     Dep *dep = prog->deps[i];
     /* satvecs should have been computed */
     if (IS_RAR(dep->type))
@@ -462,13 +463,14 @@ static bool pluto_create_tile_schedule_band(PlutoProg *prog, Band *band) {
 }
 
 /// Returns true if something was done.
-bool pluto_create_tile_schedule(PlutoProg *prog, Band **bands, int nbands) {
+bool pluto_create_tile_schedule(PlutoProg *prog, Band **bands,
+                                unsigned nbands) {
   PlutoContext *context = prog->context;
   PLUTO_DEBUG(printf("creating tile schedule for bands: \n"););
   PLUTO_DEBUG(pluto_bands_print(bands, nbands););
 
   bool retval = false;
-  for (int i = 0; i < nbands; i++) {
+  for (unsigned i = 0; i < nbands; i++) {
     retval |= pluto_create_tile_schedule_band(prog, bands[i]);
   }
   return retval;

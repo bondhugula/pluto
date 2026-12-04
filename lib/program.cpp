@@ -74,7 +74,7 @@ void pluto_dep_print(FILE *fp, const Dep *dep) {
 }
 
 void pluto_deps_print(FILE *fp, PlutoProg *prog) {
-  int i;
+  unsigned i;
   if (prog->ndeps == 0)
     fprintf(fp, "** No dependences **\n\n");
   for (i = 0; i < prog->ndeps; i++) {
@@ -83,7 +83,7 @@ void pluto_deps_print(FILE *fp, PlutoProg *prog) {
 }
 
 void pluto_access_print(FILE *fp, const PlutoAccess *acc, const Stmt *stmt) {
-  int j, npar;
+  unsigned j, npar;
 
   if (!acc) {
     fprintf(fp, "access is NULL\n");
@@ -126,7 +126,7 @@ void pluto_stmt_print(FILE *fp, const Stmt *stmt) {
     fprintf(fp, "No Read accesses\n");
   } else {
     fprintf(fp, "Read accesses\n");
-    for (int i = 0; i < stmt->nreads; i++) {
+    for (unsigned i = 0; i < stmt->nreads; i++) {
       pluto_access_print(fp, stmt->reads[i], stmt);
     }
   }
@@ -135,7 +135,7 @@ void pluto_stmt_print(FILE *fp, const Stmt *stmt) {
     fprintf(fp, "No write access\n");
   } else {
     fprintf(fp, "Write accesses\n");
-    for (int i = 0; i < stmt->nwrites; i++) {
+    for (unsigned i = 0; i < stmt->nwrites; i++) {
       pluto_access_print(fp, stmt->writes[i], stmt);
     }
   }
@@ -191,12 +191,12 @@ static int64_t *pluto_check_supernode(const Stmt *stmt, unsigned pos,
   if (ub_pos == -1 || lb_pos == -1)
     return NULL;
 
-  int c;
-  for (c = 0; c < (int)dom->ncols - 1; c++) {
+  unsigned c;
+  for (c = 0; c < dom->ncols - 1; c++) {
     if (dom->val[ub_pos][c] != -dom->val[lb_pos][c])
       break;
   }
-  if (c < (int)dom->ncols - 1)
+  if (c < dom->ncols - 1)
     return NULL;
 
   tile_hyp = (int64_t *)malloc(dom->ncols * sizeof(int64_t));
@@ -229,8 +229,8 @@ bool is_tile_space_loop(Ploop *loop, const PlutoProg *prog) {
   return has_supernode;
 }
 
-static int is_skewed(int64_t *func, int len) {
-  int count, i;
+static int is_skewed(int64_t *func, unsigned len) {
+  unsigned count, i;
 
   count = 0;
 
@@ -245,8 +245,8 @@ static int is_skewed(int64_t *func, int len) {
 /*
  * Prints the 1-d affine function/hyperplane for 'stmt' at depth 'level'
  */
-void pluto_stmt_print_hyperplane(FILE *fp, const Stmt *stmt, int level) {
-  int npar, j;
+void pluto_stmt_print_hyperplane(FILE *fp, const Stmt *stmt, unsigned level) {
+  unsigned npar, j;
 
   npar = stmt->domain->ncols - (int)stmt->dim - 1;
 
@@ -301,8 +301,8 @@ void pluto_stmt_print_hyperplane(FILE *fp, const Stmt *stmt, int level) {
   free(vars);
 }
 
-void pluto_stmts_print(FILE *fp, Stmt **stmts, int nstmts) {
-  int i;
+void pluto_stmts_print(FILE *fp, Stmt **stmts, unsigned nstmts) {
+  unsigned i;
 
   for (i = 0; i < nstmts; i++) {
     pluto_stmt_print(fp, stmts[i]);
@@ -310,7 +310,7 @@ void pluto_stmts_print(FILE *fp, Stmt **stmts, int nstmts) {
 }
 
 void pluto_prog_print(FILE *fp, PlutoProg *prog) {
-  int i;
+  unsigned i;
 
   fprintf(fp, "nvar = %d, npar = %d\n", prog->nvar, prog->npar);
   fprintf(fp, "Parameters: ");
@@ -347,7 +347,7 @@ struct pluto_extra_dep_info {
   Dep **deps;
   Stmt **stmts;
   PlutoDepType type;
-  int index;
+  unsigned index;
   PlutoContext *context;
 };
 
@@ -554,7 +554,7 @@ void extract_accesses_for_pluto_stmt(Stmt *stmt,
   isl_union_map_foreach_map(reads, &isl_map_count, &stmt->nreads);
   isl_union_map_foreach_map(writes, &isl_map_count, &stmt->nwrites);
 
-  int npar = stmt->domain->ncols - stmt->dim - 1;
+  unsigned npar = stmt->domain->ncols - stmt->dim - 1;
 
   struct pluto_access_meta_info e_reads = {&stmt->reads, 0, context};
   struct pluto_access_meta_info e_writes = {&stmt->writes, 0, context};
@@ -566,10 +566,10 @@ void extract_accesses_for_pluto_stmt(Stmt *stmt,
     stmt->writes =
         (PlutoAccess **)malloc(stmt->nwrites * sizeof(PlutoAccess *));
   }
-  for (int j = 0; j < stmt->nreads; j++) {
+  for (unsigned j = 0; j < stmt->nreads; j++) {
     stmt->reads[j] = NULL;
   }
-  for (int j = 0; j < stmt->nwrites; j++) {
+  for (unsigned j = 0; j < stmt->nwrites; j++) {
     stmt->writes[j] = NULL;
   }
 
@@ -577,20 +577,21 @@ void extract_accesses_for_pluto_stmt(Stmt *stmt,
   isl_union_map_foreach_map(writes, &isl_map_extract_access_func, &e_writes);
 
   // Verify correct extraction.
-  for (int j = 0; j < stmt->nreads; j++) {
+  for (unsigned j = 0; j < stmt->nreads; j++) {
     assert(stmt->reads[j]->mat->ncols == stmt->dim + npar + 1 &&
            "Inconsistent access matrix");
   }
-  for (int j = 0; j < stmt->nwrites; j++) {
+  for (unsigned j = 0; j < stmt->nwrites; j++) {
     assert(stmt->writes[j]->mat->ncols == stmt->dim + npar + 1 &&
            "Inconsistent access matrix");
   }
 }
 
 /// Extract deps from isl union map into Pluto Deps.
-int extract_deps_from_isl_union_map(__isl_keep isl_union_map *umap, Dep **deps,
-                                    int first, Stmt **stmts, PlutoDepType type,
-                                    PlutoContext *context) {
+unsigned extract_deps_from_isl_union_map(__isl_keep isl_union_map *umap,
+                                         Dep **deps, unsigned first,
+                                         Stmt **stmts, PlutoDepType type,
+                                         PlutoContext *context) {
   struct pluto_extra_dep_info info = {deps, stmts, type, first, context};
 
   isl_union_map_foreach_map(umap, &map_extract_dep, &info);
@@ -776,12 +777,12 @@ PlutoProg *pluto_prog_alloc(PlutoContext *context) {
 
 void pluto_prog_free(PlutoProg *prog) {
   /* Free dependences */
-  for (int i = 0; i < prog->ndeps; i++) {
+  for (unsigned i = 0; i < prog->ndeps; i++) {
     pluto_dep_free(prog->deps[i]);
   }
   free(prog->deps);
 
-  for (int i = 0; i < prog->ntransdeps; i++) {
+  for (unsigned i = 0; i < prog->ntransdeps; i++) {
     pluto_dep_free(prog->transdeps[i]);
   }
   free(prog->transdeps);
@@ -795,7 +796,7 @@ void pluto_prog_free(PlutoProg *prog) {
     free(prog->hProps);
   }
 
-  for (int i = 0; i < prog->npar; i++) {
+  for (unsigned i = 0; i < prog->npar; i++) {
     free(prog->params[i]);
   }
   if (prog->npar >= 1) {
@@ -953,14 +954,14 @@ void pluto_prog_add_param(PlutoProg *prog, const char *param, int pos) {
     pluto_matrix_add_col(stmt->trans,
                          stmt->trans->ncols - 1 - prog->npar + pos);
 
-    for (int j = 0; j < stmt->nwrites; j++) {
+    for (unsigned j = 0; j < stmt->nwrites; j++) {
       pluto_matrix_add_col(stmt->writes[j]->mat, stmt->dim + pos);
     }
-    for (int j = 0; j < stmt->nreads; j++) {
+    for (unsigned j = 0; j < stmt->nreads; j++) {
       pluto_matrix_add_col(stmt->reads[j]->mat, stmt->dim + pos);
     }
   }
-  for (int i = 0; i < prog->ndeps; i++) {
+  for (unsigned i = 0; i < prog->ndeps; i++) {
     pluto_constraints_add_dim(
         prog->deps[i]->dpolytope,
         prog->deps[i]->dpolytope->ncols - 1 - prog->npar + pos, NULL);
@@ -996,7 +997,8 @@ void pluto_options_free(PlutoOptions *options) {
 void pluto_stmt_add_dim(Stmt *stmt, unsigned pos, int time_pos,
                         const char *iter, PlutoHypType hyp_type,
                         PlutoProg *prog) {
-  int i, npar;
+  int i;
+  unsigned npar;
 
   npar = stmt->domain->ncols - (int)stmt->dim - 1;
 
@@ -1037,15 +1039,15 @@ void pluto_stmt_add_dim(Stmt *stmt, unsigned pos, int time_pos,
   }
   stmt->is_orig_loop[pos] = true;
 
-  for (i = 0; i < stmt->nwrites; i++) {
+  for (unsigned i = 0; i < stmt->nwrites; i++) {
     pluto_matrix_add_col(stmt->writes[i]->mat, pos);
   }
-  for (i = 0; i < stmt->nreads; i++) {
+  for (unsigned i = 0; i < stmt->nreads; i++) {
     pluto_matrix_add_col(stmt->reads[i]->mat, pos);
   }
 
   /* Update dependences */
-  for (i = 0; i < prog->ndeps; i++) {
+  for (unsigned i = 0; i < prog->ndeps; i++) {
     if (prog->deps[i]->src == stmt->id) {
       pluto_constraints_add_dim(prog->deps[i]->dpolytope, pos, NULL);
       pluto_constraints_add_dim(prog->deps[i]->bounding_poly, pos, NULL);
@@ -1060,7 +1062,7 @@ void pluto_stmt_add_dim(Stmt *stmt, unsigned pos, int time_pos,
     }
   }
 
-  for (i = 0; i < prog->ntransdeps; i++) {
+  for (unsigned i = 0; i < prog->ntransdeps; i++) {
     assert(prog->transdeps[i] != NULL);
     if (prog->transdeps[i]->src == stmt->id) {
       pluto_constraints_add_dim(prog->transdeps[i]->dpolytope, pos, NULL);
@@ -1080,7 +1082,7 @@ void pluto_stmt_add_dim(Stmt *stmt, unsigned pos, int time_pos,
 /* Warning: use it only to knock off a dummy dimension (unrelated to
  * anything else) */
 void pluto_stmt_remove_dim(Stmt *stmt, unsigned pos, PlutoProg *prog) {
-  int npar = stmt->domain->ncols - (int)stmt->dim - 1;
+  unsigned npar = stmt->domain->ncols - stmt->dim - 1;
 
   assert(pos < stmt->dim);
   assert(stmt->dim + npar + 1 == stmt->domain->ncols);
@@ -1106,16 +1108,16 @@ void pluto_stmt_remove_dim(Stmt *stmt, unsigned pos, PlutoProg *prog) {
   stmt->is_orig_loop =
       (bool *)realloc(stmt->is_orig_loop, sizeof(bool) * stmt->dim);
 
-  for (int i = 0; i < stmt->nwrites; i++) {
+  for (unsigned i = 0; i < stmt->nwrites; i++) {
     pluto_matrix_remove_col(stmt->writes[i]->mat, pos);
   }
 
-  for (int i = 0; i < stmt->nreads; i++) {
+  for (unsigned i = 0; i < stmt->nreads; i++) {
     pluto_matrix_remove_col(stmt->reads[i]->mat, pos);
   }
 
   /* Update deps */
-  for (int i = 0; i < prog->ndeps; i++) {
+  for (unsigned i = 0; i < prog->ndeps; i++) {
     if (prog->deps[i]->src == stmt->id) {
       pluto_constraints_remove_dim(prog->deps[i]->dpolytope, pos);
     }
@@ -1125,7 +1127,7 @@ void pluto_stmt_remove_dim(Stmt *stmt, unsigned pos, PlutoProg *prog) {
     }
   }
 
-  for (int i = 0; i < prog->ntransdeps; i++) {
+  for (unsigned i = 0; i < prog->ntransdeps; i++) {
     assert(prog->transdeps[i] != NULL);
     if (prog->transdeps[i]->src == stmt->id) {
       pluto_constraints_remove_dim(prog->transdeps[i]->dpolytope, pos);
@@ -1150,7 +1152,7 @@ void pluto_stmt_add_hyperplane(Stmt *stmt, PlutoHypType type, unsigned pos) {
   }
   stmt->hyp_types[pos] = type;
 
-  if (stmt->first_tile_dim >= (int)pos)
+  if (stmt->first_tile_dim >= pos)
     stmt->first_tile_dim++;
   if (stmt->last_tile_dim >= (int)pos)
     stmt->last_tile_dim++;
@@ -1178,7 +1180,7 @@ void pluto_prog_add_hyperplane(PlutoProg *prog, int pos,
 /* Pad statement transformations so that they all have an equal
  * number of rows */
 void pluto_pad_stmt_transformations(PlutoProg *prog) {
-  int i, nstmts;
+  unsigned i, nstmts;
 
   nstmts = prog->nstmts;
   Stmt **stmts = prog->stmts;
@@ -1222,7 +1224,7 @@ void pluto_add_given_stmt(PlutoProg *prog, Stmt *stmt) {
 
   stmt->id = prog->nstmts;
 
-  prog->nvar = PLMAX(prog->nvar, (int)stmt->dim);
+  prog->nvar = PLMAX(prog->nvar, stmt->dim);
   prog->stmts[prog->nstmts] = stmt;
   prog->nstmts++;
 
@@ -1382,13 +1384,13 @@ void pluto_stmt_free(Stmt *stmt) {
   PlutoAccess **reads = stmt->reads;
 
   if (writes != NULL) {
-    for (int i = 0; i < stmt->nwrites; i++) {
+    for (unsigned i = 0; i < stmt->nwrites; i++) {
       pluto_access_free(writes[i]);
     }
     free(writes);
   }
   if (reads != NULL) {
-    for (int i = 0; i < stmt->nreads; i++) {
+    for (unsigned i = 0; i < stmt->nreads; i++) {
       pluto_access_free(reads[i]);
     }
     free(reads);
@@ -1399,8 +1401,8 @@ void pluto_stmt_free(Stmt *stmt) {
   free(stmt);
 }
 
-bool pluto_is_hyperplane_scalar(const Stmt *stmt, int level) {
-  assert(level <= (int)stmt->trans->nrows - 1);
+bool pluto_is_hyperplane_scalar(const Stmt *stmt, unsigned level) {
+  assert(level < stmt->trans->nrows);
 
   for (unsigned j = 0; j < stmt->dim; j++) {
     if (stmt->trans->val[level][j] != 0)
@@ -1410,7 +1412,7 @@ bool pluto_is_hyperplane_scalar(const Stmt *stmt, int level) {
   return true;
 }
 
-int pluto_is_hyperplane_loop(const Stmt *stmt, int level) {
+int pluto_is_hyperplane_loop(const Stmt *stmt, unsigned level) {
   return !pluto_is_hyperplane_scalar(stmt, level);
 }
 
@@ -1420,7 +1422,7 @@ PlutoMatrix *pluto_stmt_get_remapping(const Stmt *stmt, int **divs) {
   PlutoMatrix *trans = stmt->trans;
   PlutoMatrix *remap = pluto_matrix_dup(trans);
 
-  int npar = stmt->domain->ncols - (int)stmt->dim - 1;
+  unsigned npar = stmt->domain->ncols - stmt->dim - 1;
 
   *divs = (int *)malloc(sizeof(int) * (stmt->dim + npar + 1));
 
@@ -1505,7 +1507,7 @@ PlutoMatrix *pluto_stmt_get_remapping(const Stmt *stmt, int **divs) {
   }
 
   /* Identity for the parameter and constant part */
-  for (int i = 0; i < npar + 1; i++) {
+  for (unsigned i = 0; i < npar + 1; i++) {
     pluto_matrix_add_row(remap, remap->nrows);
     remap->val[remap->nrows - 1][remap->ncols - npar - 1 + i] = 1;
     (*divs)[stmt->dim + i] = 1;
@@ -1520,7 +1522,7 @@ PlutoMatrix *pluto_stmt_get_remapping(const Stmt *stmt, int **divs) {
 /// transformation attached to 'stmt'.
 PlutoMatrix *pluto_get_new_access_func(const PlutoMatrix *acc, const Stmt *stmt,
                                        int **divs) {
-  int npar = stmt->domain->ncols - (int)stmt->dim - 1;
+  unsigned npar = stmt->domain->ncols - stmt->dim - 1;
 
   assert(acc->ncols == stmt->dim + npar + 1 &&
          "Invalid access function matrix");
@@ -1556,8 +1558,8 @@ PlutoMatrix *pluto_get_new_access_func(const PlutoMatrix *acc, const Stmt *stmt,
   return newacc;
 }
 
-int pluto_stmt_is_member_of(int stmt_id, Stmt **slist, int len) {
-  int i;
+int pluto_stmt_is_member_of(int stmt_id, Stmt **slist, unsigned len) {
+  unsigned i;
   for (i = 0; i < len; i++) {
     if (stmt_id == slist[i]->id)
       return 1;
@@ -1565,8 +1567,8 @@ int pluto_stmt_is_member_of(int stmt_id, Stmt **slist, int len) {
   return 0;
 }
 
-int pluto_stmt_is_subset_of(Stmt **s1, int n1, Stmt **s2, int n2) {
-  int i;
+int pluto_stmt_is_subset_of(Stmt **s1, unsigned n1, Stmt **s2, unsigned n2) {
+  unsigned i;
 
   for (i = 0; i < n1; i++) {
     if (!pluto_stmt_is_member_of(s1[i]->id, s2, n2))
@@ -1580,7 +1582,7 @@ int pluto_stmt_is_subset_of(Stmt **s1, int n1, Stmt **s2, int n2) {
  * The maximum number of linearly independent hyperplanes across all
  * statements
  */
-int pluto_get_max_ind_hyps(const PlutoProg *prog) {
+unsigned pluto_get_max_ind_hyps(const PlutoProg *prog) {
   unsigned max = 0;
 
   for (unsigned i = 0; i < prog->nstmts; i++) {
@@ -1644,11 +1646,11 @@ Stmt *pluto_stmt_dup(const Stmt *stmt) {
   nstmt->writes =
       (PlutoAccess **)malloc(nstmt->nwrites * sizeof(PlutoAccess *));
 
-  for (int i = 0; i < stmt->nreads; i++) {
+  for (unsigned i = 0; i < stmt->nreads; i++) {
     nstmt->reads[i] = pluto_access_dup(stmt->reads[i]);
   }
 
-  for (int i = 0; i < stmt->nwrites; i++) {
+  for (unsigned i = 0; i < stmt->nwrites; i++) {
     nstmt->writes[i] = pluto_access_dup(stmt->writes[i]);
   }
 
@@ -1656,7 +1658,7 @@ Stmt *pluto_stmt_dup(const Stmt *stmt) {
 }
 
 static void decrement_stmt_id(PlutoProg *prog, int id) {
-  int i;
+  unsigned i;
 
   prog->stmts[id]->id--;
 
@@ -1688,7 +1690,7 @@ void pluto_remove_stmt(PlutoProg *prog, unsigned stmt_id) {
       (Stmt **)realloc(prog->stmts, ((prog->nstmts) * sizeof(Stmt *)));
 
   for (unsigned i = 0; i < prog->nstmts; i++) {
-    prog->nvar = PLMAX(prog->nvar, (int)prog->stmts[i]->dim);
+    prog->nvar = PLMAX(prog->nvar, prog->stmts[i]->dim);
   }
 }
 
@@ -1698,7 +1700,7 @@ void pluto_transformations_pretty_print(const PlutoProg *prog) {
   }
 }
 
-void pluto_transformation_print_level(const PlutoProg *prog, int level) {
+void pluto_transformation_print_level(const PlutoProg *prog, unsigned level) {
   unsigned nstmts = prog->nstmts;
 
   for (unsigned i = 0; i < nstmts; i++) {
@@ -1712,7 +1714,7 @@ void pluto_transformation_print_level(const PlutoProg *prog, int level) {
 
 /* List properties of newly found hyperplanes */
 void pluto_print_hyperplane_properties(const PlutoProg *prog) {
-  int j, numH;
+  unsigned j, numH;
   HyperplaneProperties *hProps;
 
   hProps = prog->hProps;
@@ -1845,7 +1847,7 @@ get_unique_accesses_in_stmts(std::vector<Stmt *> stmts, const PlutoProg *prog) {
   for (auto stmt_itr = stmts.begin(); stmt_itr != stmts.end(); stmt_itr++) {
     /* All read accesses. */
     Stmt *stmt = *stmt_itr;
-    for (int j = 0; j < stmt->nreads; j++) {
+    for (unsigned j = 0; j < stmt->nreads; j++) {
       int *divs;
       PlutoAccess *acc = stmt->reads[j];
       PlutoMatrix *new_acc_func =
@@ -1856,7 +1858,7 @@ get_unique_accesses_in_stmts(std::vector<Stmt *> stmts, const PlutoProg *prog) {
       free(divs);
     }
     /* All write accesses. */
-    for (int j = 0; j < stmt->nwrites; j++) {
+    for (unsigned j = 0; j < stmt->nwrites; j++) {
       int *divs;
       PlutoAccess *acc = stmt->writes[j];
       PlutoMatrix *new_acc_func =

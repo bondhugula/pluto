@@ -39,7 +39,7 @@
 __isl_give isl_basic_set *
 isl_basic_set_from_pluto_constraints(isl_ctx *ctx,
                                      const PlutoConstraints *cst) {
-  int n_eq = 0, n_ineq = 0;
+  unsigned n_eq = 0, n_ineq = 0;
   isl_space *dim;
   isl_mat *eq, *ineq;
   isl_basic_set *bset;
@@ -58,7 +58,7 @@ isl_basic_set_from_pluto_constraints(isl_ctx *ctx,
   n_eq = n_ineq = 0;
   for (unsigned i = 0; i < cst->nrows; ++i) {
     isl_mat **m;
-    int row;
+    unsigned row;
 
     if (cst->is_eq[i]) {
       m = &eq;
@@ -151,13 +151,14 @@ PlutoConstraints *isl_set_to_pluto_constraints(__isl_keep isl_set *set,
  */
 __isl_give isl_basic_map *
 isl_basic_map_from_pluto_constraints(isl_ctx *ctx, const PlutoConstraints *cst,
-                                     int n_in, int n_out, int n_par) {
-  int n_eq = 0, n_ineq = 0;
+                                     unsigned n_in, unsigned n_out,
+                                     unsigned n_par) {
+  unsigned n_eq = 0, n_ineq = 0;
   isl_mat *eq, *ineq;
   isl_basic_map *bmap;
   isl_space *space;
 
-  assert((int)cst->ncols == n_in + n_out + n_par + 1);
+  assert(cst->ncols == n_in + n_out + n_par + 1);
 
   space = isl_space_alloc(ctx, n_par, n_in, n_out);
 
@@ -174,7 +175,7 @@ isl_basic_map_from_pluto_constraints(isl_ctx *ctx, const PlutoConstraints *cst,
   n_eq = n_ineq = 0;
   for (unsigned i = 0; i < cst->nrows; ++i) {
     isl_mat **m;
-    int row;
+    unsigned row;
 
     if (cst->is_eq[i]) {
       m = &eq;
@@ -397,7 +398,7 @@ PlutoMatrix *isl_map_to_pluto_func(isl_map *map, int stmt_dim, int npar,
 }
 
 static isl_stat basic_map_count(__isl_take isl_basic_map *bmap, void *user) {
-  int *count = (int *)user;
+  unsigned *count = (unsigned *)user;
 
   *count += 1;
   isl_basic_map_free(bmap);
