@@ -97,7 +97,7 @@ static unsigned approximate_to_nearest_multiple(unsigned num, unsigned factor) {
   unsigned r = num % factor;
   if (r == 0)
     return num;
-  // round below
+  // Round down
   if (2 * r < factor)
     return num - r;
   // Round up
@@ -106,13 +106,13 @@ static unsigned approximate_to_nearest_multiple(unsigned num, unsigned factor) {
 
 /// Solves the reuse polynomial and returns the maximum positive root. The
 /// current implementation gives precise results when the degree of the reuse
-/// polynomial is less than 3. When degree > 3, the reuse polynomaial is
+/// polynomial is less than 3. When degree >= 3, the reuse polynomial is
 /// approximated to the highest power. This can be very imprecise, but we did
 /// not see any cases where the degree was larger than 2. Integrate with an
-/// external library to solve higher degee polynomials.
+/// external library to solve higher degree polynomials.
 unsigned TileSizeSelectionModel::solve_reuse_expression() {
 
-  // Just a constant. return anything
+  // Just a constant; return anything
   if (reuse_polynomial.size() < 2)
     return 0;
   assert(reuse_polynomial.size() >= 2 and reuse_polynomial[0] < 0.0f);
@@ -132,7 +132,7 @@ unsigned TileSizeSelectionModel::solve_reuse_expression() {
 /// Rounds up the tile size to the nearest multiple of unroll factor.
 static void round_tile_sizes_wrt_unroll_jam_factor(unsigned &tile_size,
                                                    unsigned ufactor) {
-  // TODO: Check if the loop is suitable for unroll jam ?
+  // TODO: Check if the loop is suitable for unroll jam.
   if (tile_size < ufactor)
     tile_size = ufactor;
   else
@@ -154,7 +154,7 @@ std::vector<unsigned> TileSizeSelectionModel::infer_tile_sizes(unsigned root) {
       find(dimReuse.begin(), dimReuse.end(), min_dim_reuse) - dimReuse.begin();
   assert(min_reuse_dim != dimReuse.size());
   // This can happen only when the vectorizable dimension also has a dimensional
-  // reuse the same min_dim_reuse.
+  // reuse that is the same as min_dim_reuse.
   if (min_reuse_dim == vectorDim || min_reuse_dim == par_loop_depth) {
     for (unsigned i = 0; i < dimReuse.size(); i++) {
       if (i == vectorDim || i == par_loop_depth)
@@ -172,7 +172,8 @@ std::vector<unsigned> TileSizeSelectionModel::infer_tile_sizes(unsigned root) {
 
   unsigned min_tile_size = tile_sizes[min_reuse_dim];
 
-  // Compute tile size for the dimension with the smallest dimensional reuse.
+  // Compute tile sizes for dimensions other than the one with the smallest
+  // dimensional reuse.
   for (unsigned i = 0; i < dimReuse.size(); i++) {
     if (has_pipeline_parallelism && (i == 0 || i == 1)) {
       tile_sizes[i] = 32;
@@ -232,7 +233,7 @@ static PlutoMatrix *get_linearly_independent_rows_in_mat(PlutoMatrix *mat) {
   return newMat;
 }
 
-/// The routines computes the tile footprint of the input access in the band. It
+/// This routine computes the tile footprint of the input access in the band. It
 /// returns the corresponding coefficient and the degree of the variable in the
 /// reuse polynomial.
 unsigned TileSizeSelectionModel::compute_tile_footprint_coefficient_for_access(
@@ -420,7 +421,7 @@ static std::vector<bool> get_vectorizable_dimensions(Band *band,
   PlutoOptions *options = context->options;
   std::vector<bool> vectorizableDims(band->width, false);
 
-  // TODO:Handle cases when intra tile optimizations are disabled
+  // TODO: Handle cases when intra tile optimizations are disabled
   if (!options->intratileopt)
     return vectorizableDims;
 
@@ -437,7 +438,7 @@ static std::vector<bool> get_vectorizable_dimensions(Band *band,
   if (num_fused_bands != nstmt_bands) {
     pluto_bands_free(per_stmt_bands, nstmt_bands);
   }
-  // TODO:Remove the following debug code / update debug message.
+  // TODO: Remove the following debug code / update debug message.
   if (options->debug) {
     printf("Bands for intra tile optimization \n");
     pluto_bands_print(ibands, num_fused_bands);
@@ -513,7 +514,7 @@ static std::vector<unsigned> get_tile_sizes_for_band_with_zero_dim_reuse(
   return tile_sizes;
 }
 
-/// Returns true if the input band has wavefront parallelism, return false
+/// Returns true if the input band has wavefront parallelism, false
 /// otherwise.
 // TODO: Check if this is sufficient for wavefront parallelism.
 static bool pluto_band_has_wavefront_parallelism(PlutoProg *prog, Band *band) {

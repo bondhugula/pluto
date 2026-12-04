@@ -25,9 +25,9 @@
 #include "pluto/pluto.h"
 
 /* The file provides an interface to solve Pluto's constraints with Gurobi as
- * the (I)LP solver. The file contains routines that creates a (I)LP problem
+ * the (I)LP solver. The file contains routines that create an (I)LP problem
  * from Pluto's constraint matrix. The objective for the optimization problem
- * is given as a PlutoMatrix. The constraints are solved a non-null solution
+ * is given as a PlutoMatrix. The constraints are solved and a non-null solution
  * is returned if a solution exists. The choice of solving ILP/LP can be
  * given as a command line option to polycc.  */
 
@@ -41,7 +41,7 @@ static inline void check_error_gurobi(GRBmodel *lp, int error) {
   }
 }
 
-/// Creates a double array for gurobi objective from the objective matrix.
+/// Creates a double array for the Gurobi objective from the objective matrix.
 /// The input PlutoMatrix should have a single row and the column elements
 /// correspond to the coefficients of the variables in the objective function.
 static double *get_gurobi_objective_from_pluto_matrix(PlutoMatrix *obj) {
@@ -53,7 +53,7 @@ static double *get_gurobi_objective_from_pluto_matrix(PlutoMatrix *obj) {
   return grb_obj;
 }
 
-/// Constructs constraints for gurobi problem from pluto_constraints.
+/// Constructs constraints for the Gurobi problem from pluto_constraints.
 /// Assumes that there are no rows or cols in the input model lp.
 static void
 set_gurobi_constraints_from_pluto_constraints(GRBmodel *lp,
@@ -64,7 +64,7 @@ set_gurobi_constraints_from_pluto_constraints(GRBmodel *lp,
   int *index = (int *)malloc((ncols) * sizeof(int));
   double *value = (double *)malloc((ncols) * sizeof(double));
 
-  /*Populate the constraints row by row. */
+  /* Populate the constraints row by row. */
   for (int i = 0; i < nrows; i++) {
     int k = 0;
     for (int j = 0; j < ncols; j++) {
@@ -91,7 +91,7 @@ set_gurobi_constraints_from_pluto_constraints(GRBmodel *lp,
   free(value);
 }
 
-/// Retrives ilp solution from the input gurobi problem.
+/// Retrieves the integer solution from the input gurobi problem.
 /// Assumes that the optimal solution exists and has been found.
 static int64_t *get_ilp_solution_from_gurobi_problem(GRBmodel *lp,
                                                      PlutoContext *context) {
@@ -112,7 +112,7 @@ static int64_t *get_ilp_solution_from_gurobi_problem(GRBmodel *lp,
   return sol;
 }
 
-/// Retrives lp solution from the input gurobi problem.
+/// Retrieves the rational solution from the input gurobi problem.
 /// Assumes that the optimal solution exists and has been found.
 static double *get_lp_solution_from_gurobi_problem(GRBmodel *lp,
                                                    PlutoContext *context) {
@@ -141,10 +141,11 @@ static inline void find_optimal_solution_gurobi(GRBmodel *lp, double tol) {
   GRBoptimize(lp);
 }
 
-/// Solve the gurobi problem lp. If optimal solution is found, then it returns
-/// 0. The caller can retrive the funtion from the gurobi model object lp. If
-/// the problem is infeasible then the routine returns 1. If the problem is
-/// unbounded, program terminates with the corresponding error message.
+/// Solve the gurobi problem lp. If an optimal solution is found, then it
+/// returns false. The caller can retrieve the solution from the gurobi model
+/// object lp. If the problem is infeasible, the routine returns true. If the
+/// problem is unbounded, the program terminates with the corresponding error
+/// message.
 static bool pluto_constraints_solve_gurobi(GRBmodel *lp, double tol,
                                            PlutoContext *context) {
   find_optimal_solution_gurobi(lp, tol);
@@ -163,8 +164,8 @@ static bool pluto_constraints_solve_gurobi(GRBmodel *lp, double tol,
   }
 
   /* The model is proven either to be infeasible or unbounded. Return as unsat
-   * in such cases. For debugging purposes, one can set DualReductions to zero
-   * to 0 for a conclusive result. Both of these are actually undesireable in
+   * in such cases. For debugging purposes, one can set DualReductions
+   * to 0 for a conclusive result. Both of these are actually undesirable in
    * our case. */
   if (optim_status == GRB_INF_OR_UNBD) {
     return 1;
@@ -191,8 +192,8 @@ static double *get_gurobi_scaling_obj(int num_ccs, int num_sols_to_be_scaled) {
   return obj;
 }
 
-/// Sets the lower bound of first lb1 variables to 1 and the next lb0 variables
-/// to zero.
+/// Sets the lower bound of the first lb1 variables to 1 and the next lb0
+/// variables to zero.
 static double *get_lower_bounds_for_variables(int lb1, int lb0) {
   double *lb = (double *)malloc((lb0 + lb1) * sizeof(double));
 
@@ -208,7 +209,7 @@ static double *get_lower_bounds_for_variables(int lb1, int lb0) {
   return lb;
 }
 
-/// Solves scaling MIP with an integer tolorence of 0.01.
+/// Solves scaling MIP with an integer tolerance of 0.01.
 static double *pluto_mip_scale_solutions_gurobi(GRBmodel *lp,
                                                 PlutoContext *context) {
   bool is_unsat = pluto_constraints_solve_gurobi(lp, 1e-2, context);
@@ -254,7 +255,7 @@ static GRBmodel *get_scaling_lp_gurobi(double *fpsol, int num_sols,
     if (fabs(fpsol[i]) > 1e-7) {
       val[i - npar - 1][1] = fpsol[i];
 
-      /* This is specific to gurobi as it assumes that constraint matrix is
+      /* This is specific to gurobi as it assumes that the constraint matrix is
        * indexed from 0 (as opposed to 1 in glpk). */
       index[i - npar - 1][1]--;
       index[i - npar - 1][2]--;
@@ -312,7 +313,7 @@ int64_t *pluto_prog_constraints_lexmin_gurobi(const PlutoConstraints *cst,
 
   double *grb_obj = get_gurobi_objective_from_pluto_matrix(obj);
 
-  /* Default type is GRB_CONTINIOUS - that is reals. */
+  /* Default type is GRB_CONTINUOUS - that is, reals. */
   char *vtype = NULL;
 
   /* Set integer constraints on all variables of the ILP. */
@@ -388,8 +389,8 @@ int64_t *pluto_prog_constraints_lexmin_gurobi(const PlutoConstraints *cst,
   return sol;
 }
 
-/// The routine is called during the construction of FCG in pluto-lp-dfp.  It
-/// returns a rational solution if the optimal solution exists else it returns
+/// The routine is called during the construction of FCG in pluto-lp-dfp. It
+/// returns a rational solution if the optimal solution exists; else it returns
 /// NULL.
 double *pluto_fcg_constraints_lexmin_gurobi(const PlutoConstraints *cst,
                                             PlutoMatrix *obj) {

@@ -33,7 +33,6 @@
 
 /// Run Pluto on the supplied PlutoProg.
 static int pluto_schedule_prog(PlutoProg *prog) {
-  // Set global var for rest of Pluto.
   PlutoOptions *options = prog->context->options;
 
   unsigned dim_sum = 0;
@@ -105,7 +104,7 @@ static int pluto_schedule_prog(PlutoProg *prog) {
   return 0;
 }
 
-/* Temporary data structure used inside extra_stmt_domains.
+/* Temporary data structure used inside extract_basic_set.
  *
  * stmts points to the array of Stmts being constructed
  * index is the index of the next stmt in the array
@@ -140,7 +139,7 @@ struct pluto_stmt_context_info {
   PlutoContext *context;
 };
 
-// Used by libpluto interface. Expects that stmts[idx] have been initialized to
+// Used by libpluto interface. Expects stmts[idx] to have been initialized to
 // NULL.
 static isl_stat extract_stmt(__isl_take isl_set *set, void *user) {
   struct pluto_stmt_context_info *info = (struct pluto_stmt_context_info *)user;
@@ -221,7 +220,7 @@ static void extract_stmts(__isl_keep isl_union_set *domains, PlutoProg *prog) {
 
 /*
  * Pluto tiling modifies the domain; move the information from the
- * domain to the schedules (inequalities will be added to the schedules)
+ * domain to the schedules (inequalities will be added to the schedules).
  * Polly for LLVM expects domains to remain unchanged
  * (space/dimensionality-wise)
  */
@@ -282,7 +281,7 @@ static isl_stat stmt_filter(__isl_take isl_map *map, void *user) {
 }
 
 /// Get schedules in ISL format from PlutoProg's transformations.
-// TODO: remove the need from isl_space argument.
+// TODO: remove the need for the isl_space argument.
 static __isl_give isl_union_map *
 pluto_schedules_to_isl(PlutoProg *prog, __isl_take isl_space *space,
                        isl_ctx *ctx) {
@@ -302,7 +301,7 @@ pluto_schedules_to_isl(PlutoProg *prog, __isl_take isl_space *space,
     snprintf(name, sizeof(name), "S_%d", i);
     isl_map *map = isl_map_from_basic_map(bmap);
 
-    /* Copy ids of the original parameter dimensions  */
+    /* Copy ids of the original parameter dimensions */
     for (int j = 0, e = isl_space_dim(space, isl_dim_param); j < e; j++) {
       isl_id *id = isl_space_get_dim_id(space, isl_dim_param, j);
       map = isl_map_set_dim_id(map, isl_dim_param, j, id);
@@ -388,7 +387,7 @@ static PlutoProg *pluto_prog_from_isl_domains_dependences(
 }
 
 /// Run the Pluto transformation algorithm on the provided domains and
-/// dependences. Read and writes accesses can be optionally provided (NULL
+/// dependences. Read and write accesses can be optionally provided (NULL
 /// otherwise); if they are provided, they are exploited for certain late
 /// transformations (for intra-tile optimization in particular). Returns the
 /// schedules as an isl_union_map, ownership of which is with the caller.
@@ -427,7 +426,7 @@ __isl_give isl_union_map *pluto_transform(__isl_take isl_union_set *domains,
 }
 
 /// Use the Pluto transformation algorithm on the domains cum schedules provided
-/// in `schedules' and with the read and writes access relations provided in
+/// in `schedules' and with the read and write access relations provided in
 /// `reads' and `writes' respectively. Returns the schedules as an
 /// isl_union_map, ownership of which is with the caller. Note that the returned
 /// schedules encode both the mapping and the set information.
@@ -548,10 +547,10 @@ static __isl_give isl_union_map *pluto_parallel_schedule_with_remapping(
 }
 
 /// A wrapper around pluto_parallel_schedule_with_remapping(). This method
-/// accepts domain, dependence and PlutoOptions as string and returns a
+/// accepts the domains, dependences and PlutoOptions as strings and returns a
 /// transformed schedule, remapping and parallel loops.
 // This function is a HACK. The reason this exists is to allow for easy FFI
-// between PolyMage and Pluto. Sending isl objects between PyIsl to libpluto is
+// between PolyMage and Pluto. Sending isl objects from PyIsl to libpluto is
 // hard (because PyIsl does not seem to have a way to access the underlying C
 // object pointer). Hence, the solution is to convert everything to strings,
 // and return the generated schedule as a string as well, which is then

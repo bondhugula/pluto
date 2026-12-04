@@ -83,8 +83,7 @@ isl_stat isl_aff_to_pluto_func(__isl_take isl_set *set, __isl_take isl_aff *aff,
     isl_val_free(v);
   }
 
-  // FIXME: fix this bug from the ugly use of i in the second loop nest and
-  // later.
+  // 'i' is the column; it continues through the parameters to the constant.
   int i;
   for (i = 0; i < isl_aff_dim(aff, isl_dim_in); i++) {
     isl_val *v = isl_aff_get_coefficient_val(aff, isl_dim_in, i);
@@ -112,7 +111,7 @@ static int mpz_fits_ll(mpz_t z) {
 
   mpz_t tmp;
   mpz_init(tmp);
-  /* tmp = (upper bits of r) */
+  /* tmp = (upper bits of z) */
   if (mpz_sgn(z) > 0) {
     mpz_tdiv_q_2exp(tmp, z, 63);
   } else {

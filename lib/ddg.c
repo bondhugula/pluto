@@ -68,8 +68,8 @@ void graph_print_sccs(Graph *g) {
   }
 }
 
-/* Return transpose of a graph G
- * G^T has an edge b/w u and v  iff G has an edge b/w v and u */
+/* Return the transpose of a graph G.
+ * G^T has an edge from u to v iff G has an edge from v to u. */
 Graph *graph_transpose(Graph *g) {
   Graph *gT = graph_alloc(g->nVertices, g->context);
 
@@ -100,7 +100,8 @@ Graph *get_undirected_graph(const Graph *g) {
   return gU;
 }
 
-/// Compute the transitive closure of the graph using Floyd-Warshall algorithm.
+/// Compute the transitive closure of the graph using the Floyd-Warshall
+/// algorithm.
 void compute_transitive_closure(Graph *g) {
   int i, j, k;
   /* The intermediate vertex has to be the outermost loop. */
@@ -167,7 +168,7 @@ static int compar(const void *e1, const void *e2) {
 
 /*
  * Depth first search in the descending order of finish
- * times of previous dfs - used to compute SCCs
+ * times of the previous DFS - used to compute SCCs
  *
  * SCC related information is stored
  *

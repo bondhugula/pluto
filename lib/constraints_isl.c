@@ -122,8 +122,8 @@ static isl_stat extract_basic_set_constraints(__isl_take isl_basic_set *bset,
   if (*cst == NULL)
     *cst = bcst;
   else {
-    /* Careful - not to use pluto_constraints_union_isl (will lead to a
-     * cyclic dependence */
+    /* Just append to the list; going through isl for the union would lead to a
+     * cyclic dependence. */
     pluto_constraints_unionize_simple(*cst, bcst);
     pluto_constraints_free(bcst);
   }
@@ -146,7 +146,8 @@ PlutoConstraints *isl_set_to_pluto_constraints(__isl_keep isl_set *set,
 }
 
 /*
- * Construct a non-parametric basic map from the constraints in cst
+ * Construct a basic map with n_in input, n_out output, and n_par parameter
+ * dimensions from the constraints in cst
  */
 __isl_give isl_basic_map *
 isl_basic_map_from_pluto_constraints(isl_ctx *ctx, const PlutoConstraints *cst,
@@ -198,7 +199,7 @@ isl_basic_map_from_pluto_constraints(isl_ctx *ctx, const PlutoConstraints *cst,
 /*
  * Convert an isl_basic_set to PlutoConstraints; drop any
  * existentially quantified variables (leads to an overapproximation in some
- * cases */
+ * cases). */
 PlutoConstraints *
 isl_basic_set_to_pluto_constraints(__isl_keep isl_basic_set *bset,
                                    PlutoContext *context) {
@@ -310,8 +311,8 @@ int isl_basic_map_to_pluto_constraints_func_arg(__isl_take isl_basic_map *bmap,
   return 0;
 }
 
-/* Use isl to solve these constraints (solves just for the first element if
- * it's a list of constraints */
+/* Use isl to solve these constraints (solves just for the first element if it's
+ * a list of constraints) */
 int64_t *pluto_constraints_lexmin_isl(const PlutoConstraints *cst, int negvar) {
   int i;
   int64_t *sol;
@@ -345,7 +346,7 @@ int64_t *pluto_constraints_lexmin_isl(const PlutoConstraints *cst, int negvar) {
   int num_dimensions = isl_set_n_dim(lexmin);
   sol = (int64_t *)malloc((num_dimensions) * sizeof(int64_t));
 
-  // As the set is non parametric, there is only a single point in the set.
+  // As the set is non-parametric, there is only a single point in the set.
   // This point is the lexicographic minimum of the set.
   isl_point *p = isl_set_sample_point(lexmin);
 
@@ -380,7 +381,7 @@ PlutoMatrix *isl_map_to_pluto_func(isl_map *map, int stmt_dim, int npar,
   for (i = 0; i < dim; i++) {
     PlutoMatrix *func_onedim = NULL;
     struct pluto_mat_context_info info = {&func_onedim, context};
-    /* Schedule should be single valued */
+    /* Schedule should be single-valued */
     assert(pluto_isl_map_dim_is_single_valued(map, i));
     isl_pw_aff *pw_aff = pluto_isl_pw_aff_from_map_dim(map, i);
     /* TODO: check to make sure there is only one piece; or else

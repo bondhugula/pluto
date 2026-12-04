@@ -1,5 +1,5 @@
 /*
- * Pluto: An automatic parallelier and locality optimizer
+ * Pluto: An automatic parallelizer and locality optimizer
  *
  * Copyright (C) 2007-2012 Uday Bondhugula
  *
@@ -44,7 +44,7 @@ struct pluto_constraints {
   /* Is row i an equality? 1 yes, 0 no */
   int *is_eq;
 
-  /* Number of rows allocated a-priori */
+  /* Number of rows allocated a priori */
   unsigned alloc_nrows;
   unsigned alloc_ncols;
 

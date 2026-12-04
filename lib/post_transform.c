@@ -25,9 +25,9 @@
 #include "program.h"
 #include "transforms.h"
 
-/// Used to determine if an access has a short stride.  This is used to favour
-/// loops with short strides at the innermost level. Loops with short stride
-/// have exhibit spatial locality when they are present at the innermost level.
+/// Used to determine if an access has a short stride. This is used to favour
+/// loops with short strides at the innermost level. Loops with short strides
+/// exhibit spatial locality when they are present at the innermost level.
 #define SHORT_STRIDE 4
 
 static int has_spatial_reuse(Stmt *stmt, PlutoAccess *acc, int depth) {
@@ -81,7 +81,7 @@ static unsigned get_num_spatial_accesses(Ploop *loop) {
 
 /// Dimensional reuse of a loop is the total number of accesses that have either
 /// spatial or temporal or group temporal reuse. Choosing a large tile size for
-/// the vector dimension removed the need for including accesses that have
+/// the vector dimension removes the need for including accesses that have
 /// spatial reuse. Group temporal reuse was not considered in the experiments
 /// that were performed. Hence, we return the number of accesses that have
 /// temporal reuse.
@@ -89,7 +89,7 @@ unsigned get_dimensional_reuse(Ploop *loop) {
   return get_num_invariant_accesses(loop);
 }
 
-/* Check if loop is amenable to straightforward vectorization */
+/* Check if the loop is amenable to straightforward vectorization */
 int pluto_loop_is_vectorizable(Ploop *loop, PlutoProg *prog) {
   /* LIMITATION: it is possible (rarely) that a loop is not parallel at this
    * position, but, once made innermost, is parallel. We aren't checking
@@ -136,7 +136,7 @@ int gen_reg_tile_file(PlutoProg *prog) {
 
 /// Returns the best loop that can be moved to the innermost
 /// level. The loop is treated as vectorizable if 1) it is parallel 2) it has
-/// all stride 0 or stride 1 accesses (exhibits spatial locality). A weighted
+/// only invariant or short stride accesses (exhibits locality). A weighted
 /// sum of these factors is taken into account.
 Ploop *get_best_vectorizable_loop(Ploop **loops, int nloops, PlutoProg *prog) {
 
@@ -158,7 +158,7 @@ Ploop *get_best_vectorizable_loop(Ploop **loops, int nloops, PlutoProg *prog) {
      * TODO: tune this further
      */
     score = (2 * s + 4 * t + 8 * v - 16 * (a - s - t)) * loops[l]->nstmts;
-    /* Using >= since we'll take the last one if all else is the same */
+    /* Keep the first one if all else is the same */
     if (score > max_score) {
       max_score = score;
       best_loop = loops[l];
@@ -172,7 +172,7 @@ Ploop *get_best_vectorizable_loop(Ploop **loops, int nloops, PlutoProg *prog) {
 
 /// For each statement in the input outermost band, the routine returns a per
 /// statement band. The returned band->loop will have a single statement. This
-/// is used to find statements in the band that are share the same intra-tile
+/// is used to find statements in the band that share the same intra-tile
 /// iterators.
 Band **get_per_stmt_band(Band *band, unsigned *nstmt_bands) {
   unsigned nstmts = band->loop->nstmts;
@@ -195,7 +195,7 @@ Band **get_per_stmt_band(Band *band, unsigned *nstmt_bands) {
 }
 
 /// Assumes that all bands in per_stmt_bands have the same width and begin at
-/// the same depth. Returns true if the statements in band b1 and b2 are fused
+/// the same depth. Returns true if the statements in bands b1 and b2 are fused
 /// in the tile space.
 static bool are_stmts_fused_in_band(Band **per_stmt_bands, int b1, int b2,
                                     int num_tiled_levels) {
@@ -237,8 +237,8 @@ Band **fuse_per_stmt_bands(Band **per_stmt_bands, unsigned nbands,
   }
   /* Band map is a map that maps each band to a band identifier. All bands that
    * are completely fused in the inter tile space will have the same band map.
-   * Each band initialized to a unique identifier to start with and is updated
-   * when fusion decisions are made.*/
+   * Each band is initialized to a unique identifier to start with and is
+   * updated when fusion decisions are made. */
   unsigned *band_map = (unsigned *)malloc(nbands * sizeof(unsigned));
   for (unsigned i = 0; i < nbands; i++) {
     band_map[i] = i;
@@ -260,7 +260,7 @@ Band **fuse_per_stmt_bands(Band **per_stmt_bands, unsigned nbands,
     band_map[i] = total_bands++;
 
     for (int j = i + 1; j < nbands; j++) {
-      /* If the statements in which were originally in bands i and j have been
+      /* If the statements which were originally in bands i and j have been
        * fused, then skip. */
       if (band_map[i] == band_map[j])
         continue;
@@ -272,7 +272,7 @@ Band **fuse_per_stmt_bands(Band **per_stmt_bands, unsigned nbands,
                    i, j););
         continue;
       }
-      /* Statements are fused in the band*/
+      /* Statements are fused in the band */
       band_map[j] = band_map[i];
     }
   }
@@ -283,7 +283,7 @@ Band **fuse_per_stmt_bands(Band **per_stmt_bands, unsigned nbands,
     return per_stmt_bands;
   }
 
-  /* Fuse bands based on band map. Note that Band map will be sorted, and
+  /* Fuse bands based on band map. Note that band map will be sorted, and
    * band_map[i] will be the id of the smallest band with which band[i] has to
    * be fused. */
   IF_DEBUG(printf("Total number of fused bands %d\n", total_bands););
@@ -362,14 +362,14 @@ bool pluto_intra_tile_optimize_band(Band *band, int num_tiled_levels,
     return false;
   }
 
-  /* Band may have been distributed in the inter tile space.  If the band is
-   * distributed then there can be multiple innner permutable bands. We need to
-   * find optimize for each of them separately. First find bands with a single
-   * statement in it and then fuse the bands with statements that are fused in
+  /* Band may have been distributed in the inter tile space. If the band is
+   * distributed then there can be multiple inner permutable bands. We need to
+   * optimize for each of them separately. First find bands with a single
+   * statement in them and then fuse the bands with statements that are fused in
    * the tile space. */
   /* TODO: We need an early bailout condition here. If the number of statements
    * in the band is 1 or the loop nest is not tiled, then we can skip the
-   * procedure to find inner most bands corresponding to the input band. */
+   * procedure to find innermost bands corresponding to the input band. */
   unsigned nstmt_bands;
   Band **per_stmt_bands = get_per_stmt_band(band, &nstmt_bands);
 
@@ -428,8 +428,8 @@ bool pluto_intra_tile_optimize_band(Band *band, int num_tiled_levels,
   return retval;
 }
 
-/// FIXME:This routine is called only when the band is not tiled ?
-/// is_tiled: is the band tiled.
+/// FIXME: Is this routine called only when the band is not tiled?
+/// is_tiled: is the band tiled?
 bool pluto_intra_tile_optimize(PlutoProg *prog, int is_tiled) {
   unsigned nbands;
   int retval;

@@ -56,7 +56,7 @@ get_feautrier_schedule_constraints(PlutoProg *prog,
  * Size:[       npar+1      | (nvar+1)*nstmts                | 1      ]
  *
  * npar - number of parameters in whole program
- * nvar - number of parameters in whole program
+ * nvar - maximum dimensionality of a statement's domain
  */
 
 /* Builds validity and bounding function constraints for a dependence */
@@ -177,7 +177,7 @@ static void compute_permutability_constraints_dep(Dep *dep, PlutoProg *prog) {
 
   /* Aggregate permutability and bounding function constraints together in
    * global format; note that tiling_valid_cst and bounding_func_cst are
-   * local to a  dependence/statements pertaining to it) */
+   * local to a dependence (and to the statements pertaining to it) */
 
   /* Everything initialized to zero during allocation */
   cst = pluto_constraints_alloc(
@@ -188,9 +188,8 @@ static void compute_permutability_constraints_dep(Dep *dep, PlutoProg *prog) {
   int src_offset = npar + 1 + src_stmt * (nvar + 1);
   int dest_offset = npar + 1 + dest_stmt * (nvar + 1);
 
-  /* Permutability constraints */
+  /* Permutability constraints only for non-RAR deps */
   if (!IS_RAR(dep->type)) {
-    /* Permutability constraints only for non-RAR deps */
     for (unsigned k = 0; k < tiling_valid_cst->nrows; k++) {
       pluto_constraints_add_constraint(cst, tiling_valid_cst->is_eq[k]);
       for (j = 0; j < nvar + 1; j++) {
@@ -276,7 +275,7 @@ void compute_pairwise_permutability(Dep *dep, PlutoProg *prog) {
   compute_permutability_constraints_dep(dep, prog);
 }
 
-/* Computes permutatbility constraints for all the dependences within the input
+/* Computes permutability constraints for all the dependences within the input
  * SCC */
 PlutoConstraints *get_scc_permutability_constraints(int scc_id,
                                                     PlutoProg *prog) {
@@ -313,7 +312,7 @@ PlutoConstraints *get_scc_permutability_constraints(int scc_id,
   return scc_dep_cst;
 }
 
-/// Computes permutatbility constraints for all the dependences within the input
+/// Computes permutability constraints for all the dependences within the input
 /// connected component.
 PlutoConstraints *get_cc_permutability_constraints(int cc_id, PlutoProg *prog) {
   int ndeps = prog->ndeps;
@@ -450,10 +449,10 @@ PlutoConstraints *get_permutability_constraints(PlutoProg *prog) {
                      globcst->nrows));
     /* This is for optimization as opposed to for correctness. We will
      * simplify constraints only if it crosses the threshold: at the time
-     * it crosses the threshold or at 1000 increments thereon. Simplifying
-     * each time slows down Pluto whenever there are few hundreds of
-     * dependences. Not simplifying at all also leads to a slow down
-     * because it leads to a large globcst and a number of constraits in
+     * it crosses the threshold or at increments of 3000 thereon. Simplifying
+     * each time slows down Pluto whenever there are a few hundred
+     * dependences. Not simplifying at all also leads to a slowdown
+     * because it leads to a large globcst and a number of constraints in
      * it are redundant */
     assert(globcst->nrows >= dep->cst->nrows);
     if (globcst->nrows >= CONSTRAINTS_SIMPLIFY_THRESHOLD + (3000 * inc) &&
@@ -561,9 +560,8 @@ get_feautrier_schedule_constraints_dep(Dep *dep, PlutoProg *prog) {
   src_offset = npar + 1 + src_stmt * (nvar + 1);
   dest_offset = npar + 1 + dest_stmt * (nvar + 1);
 
-  /* Permutability constraints */
+  /* Schedule validity constraints only for non-RAR deps */
   if (!IS_RAR(dep->type)) {
-    /* Permutability constraints only for non-RAR deps */
     for (unsigned k = 0; k < sched_valid_cst->nrows; k++) {
       pluto_constraints_add_constraint(cst, sched_valid_cst->is_eq[k]);
       for (j = 0; j < nvar + 1; j++) {
@@ -867,9 +865,8 @@ PlutoConstraints **get_stmt_lin_ind_constraints(Stmt *stmt,
  *
  * hyp_search_mode = EAGER: If a statement's transformation is not full-ranked,
  * a hyperplane, if found, will be a loop hyperplane.
- *                 = LAZY: at least one of the hyperplanes for non-full
- *statements
- *  should be a loop hyperplane as opposed to all
+ *                 = LAZY: at least one of the hyperplanes for non-full-ranked
+ * statements should be a loop hyperplane as opposed to all.
  */
 PlutoConstraints *get_non_trivial_sol_constraints(const PlutoProg *prog,
                                                   bool hyp_search_mode) {
@@ -989,7 +986,7 @@ PlutoConstraints *get_coeff_bounding_constraints(const PlutoProg *prog) {
 /*
  * Check whether the dependence is satisfied at level 'level'
  * (works whether the dep is const or non-const, inter-stmt or
- * self edge
+ * self edge)
  */
 bool dep_satisfaction_test(Dep *dep, PlutoProg *prog, unsigned level) {
   PlutoConstraints *cst;
@@ -1322,7 +1319,7 @@ DepDir get_dep_direction(const Dep *dep, const PlutoProg *prog,
    *
    * Constraint format
    * \phi(dest) - \phi (src) >= 1
-   * reverse of minus, we alraedy know that it's not zero
+   * reverse of minus, we already know that it's not zero
    */
 
   for (j = 0; j < src_dim; j++) {
@@ -1349,7 +1346,7 @@ DepDir get_dep_direction(const Dep *dep, const PlutoProg *prog,
     return DEP_MINUS;
   }
 
-  /* Neither ZERO, nor PLUS, nor MINUS, has to be STAR */
+  /* Neither ZERO, nor PLUS, nor MINUS; has to be STAR */
   return DEP_STAR;
 }
 
@@ -1384,7 +1381,7 @@ void populate_scaling_csr_matrices_for_pluto_program(int ***index,
       (*val)[num_rows][0] = 0.0f;
 
       (*index)[num_rows][1] = cc_id + 1;
-      /* val[num_row][i] will be set once the mip solution is found */
+      /* (*val)[num_rows][1] will be set once the LP solution is found */
 
       (*index)[num_rows][2] = num_ccs + stmt_offset + j + 1;
       (*val)[num_rows][2] = -1.0;
@@ -1419,7 +1416,7 @@ void pluto_add_hyperplane_from_ilp_solution(int64_t *sol, PlutoProg *prog) {
       stmt->trans->val[stmt->trans->nrows - 1][k] =
           sol[coeff_offset + j * (nvar + 1) + k];
     }
-    /* No parameteric shifts */
+    /* No parametric shifts */
     for (int k = nvar; k < nvar + npar; k++) {
       stmt->trans->val[stmt->trans->nrows - 1][k] = 0;
     }
@@ -1433,7 +1430,7 @@ void pluto_add_hyperplane_from_ilp_solution(int64_t *sol, PlutoProg *prog) {
   }
 }
 
-/// The routine checks whether the statement given by stat_id is present in
+/// The routine checks whether the statement given by stmt_id is present in
 /// the vector of input statements.
 static bool is_stmt_in_stmt_list(int stmt_id,
                                  const std::vector<Stmt *> &stmts) {
@@ -1579,7 +1576,7 @@ get_dep_distance_bounding_constraints_for_scc(int scc_id, PlutoProg *prog) {
 
 /// Return constraints of the form \phi(t) - \phi(s) >= -(u+w) for the input
 /// dependence. This is used to lower bound the dependence distances to a small
-/// value (Dep distances may even be negative). The callee has to set the value
+/// value (Dep distances may even be negative). The caller has to set the value
 /// of u to be zero if the dependence distance has to be short.
 static PlutoConstraints *
 compute_dep_dist_lb_constraints_for_stencil_check(Dep *dep, PlutoProg *prog) {
@@ -1675,7 +1672,7 @@ compute_dep_dist_lb_constraints_for_stencil_check(Dep *dep, PlutoProg *prog) {
   return bcst_g;
 }
 
-/// Get a lower bound for dependence distances this is used to check if the
+/// Get a lower bound for dependence distances. This is used to check if the
 /// dependences in the SCC are short. See routine
 /// compute_dep_dist_lb_constraints_for_stencil_check for more details.
 static PlutoConstraints *
@@ -1710,10 +1707,10 @@ get_dep_dist_lower_bound_constraints_for_scc(int scc_id, PlutoProg *prog) {
 
 /// Returns true if the SCC in the ddg given by scc_id has the stencil pattern
 /// of dependences. That is, the routine checks if there is a face with
-/// concurrent start and there are short dependences on either sides of the face
+/// concurrent start and there are short dependences on either side of the face
 /// with concurrent start.
-/// FIXME: Assumes that the that allows concurrent start is along the cononical
-/// axes.
+/// FIXME: Assumes that the face that allows concurrent start is along the
+/// canonical axes.
 bool is_scc_stencil(int scc_id, PlutoProg *prog) {
   std::vector<Stmt *> stmts;
   PlutoContext *context = prog->context;
@@ -1742,7 +1739,7 @@ bool is_scc_stencil(int scc_id, PlutoProg *prog) {
     return false;
   }
 
-  // Bounding Constraints for coefficients.
+  // Bounding constraints for coefficients.
   PlutoConstraints *coeff_bound_cst = pluto_constraints_alloc(
       dep_bound_cst->ncols, dep_bound_cst->ncols, context);
   coeff_bound_cst->nrows = 0;
@@ -1795,7 +1792,7 @@ bool is_scc_stencil(int scc_id, PlutoProg *prog) {
   if (!sol)
     is_stencil = false;
   else if (sol[npar] == 0)
-    // If w = 0 then there is a parallel hyperplane and hence, SCC is not a
+    // If w = 0 then there is a parallel hyperplane and, hence, the SCC is not a
     // stencil.
     is_stencil = false;
   free(sol);

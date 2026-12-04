@@ -25,9 +25,9 @@ typedef struct pluto_matrix PlutoMatrix;
 #include <glpk.h>
 #endif
 
-/* Check out which piplib we are linking with */
-/* Candl/piplib_wrapper converts relation to matrices */
-#ifdef SCOPLIB_INT_T_IS_LONGLONG // Defined in src/Makefile.am
+/* Check which piplib we are linking with */
+/* Candl/piplib_wrapper converts relations to matrices */
+#ifdef SCOPLIB_INT_T_IS_LONGLONG // Defined in lib/ and tool/ Makefile.am
 #define PLUTO_OSL_PRECISION 64
 #elif SCOPLIB_INT_T_IS_MP
 #define PLUTO_OSL_PRECISION 0
@@ -134,7 +134,7 @@ struct statement {
   char *text;
 
   /* Does this dimension appear in the statement's original domain?
-   * dummy dimensions added (sinking) will have is_orig_loop as false
+   * Dummy dimensions added (sinking) will have is_orig_loop as false
    */
   bool *is_orig_loop;
 
@@ -147,8 +147,8 @@ struct statement {
   /* Should you tile even if it's tilable? */
   int tile;
 
-  /* Affine transformation matrix that will be completed step by step */
-  /* this captures the A/B/G notation of the INRIA group - except that
+  /* Affine transformation matrix that will be completed step by step.
+   * This captures the A/B/G notation of the INRIA group - except that
    * we don't have parametric shifts
    * Size: nvar+npar+1 columns inside auto_transform
    *       stmt->dim + npar + 1 after auto_transform (after denormalize)
@@ -160,7 +160,7 @@ struct statement {
   PlutoMatrix *evicted_hyp;
 
   /* Hyperplane that was replaced in case concurrent start
-   * had been found*/
+   * had been found */
   int evicted_hyp_pos;
 
   /* H_LOOP, H_SCALAR, .. */
@@ -193,7 +193,7 @@ struct statement {
   /* ID of the domain parallel loop that the statement belongs to */
   int ploop_id;
 
-  /* Intra statement depndence constraints.  Used to construct the fusion
+  /* Intra statement dependence constraints. Used to construct the fusion
    * conflict graph */
   PlutoConstraints *intra_stmt_dep_cst;
 
@@ -222,7 +222,7 @@ struct dependence {
   /* Dest statement ID */
   int dest;
 
-  /* Points into statements's read or write access */
+  /* Points into the statement's read or write access */
   PlutoAccess *src_acc;
   PlutoAccess *dest_acc;
 
@@ -332,9 +332,9 @@ struct plutoProg {
   /* Parameters */
   char **params;
 
-  /* Number of hyperplanes that represent the transformed space
+  /* Number of hyperplanes that represent the transformed space;
    * same as stmts[i].trans->nrows, for all i; even if statements
-   * are allowed to have different number of rows, at codegen time,
+   * are allowed to have different numbers of rows, at codegen time,
    * they all have to be padded to the maximum across all statements;
    * in that case, num_hyperplanes is intended to be max across
    * stmt->trans->nrows */
@@ -369,14 +369,13 @@ struct plutoProg {
   // If concurrent start is found.
   bool is_diamond_tiled;
 
-  // Boolean Array indicating whether a dimension is scaled
+  // Boolean array indicating whether a dimension is scaled
   int *scaled_dims;
 
   /* Total number of statements coloured per dimension in the FCG */
   int *total_coloured_stmts;
 
-  /* Total number of coloured dimensions that have been coloured for all
-   * statements */
+  /* Total number of dimensions that have been coloured for all statements */
   int coloured_dims;
 
   /* Used to store constraint solving times */

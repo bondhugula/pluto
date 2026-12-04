@@ -1,5 +1,5 @@
 /*
- * Pluto: An automatic parallelier and locality optimizer
+ * Pluto: An automatic parallelizer and locality optimizer
  *
  * Copyright (C) 2007-2008 Uday Bondhugula
  *
