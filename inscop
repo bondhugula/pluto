@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # arguments
 # inscop <original> <transformed_kernel> <output_file>

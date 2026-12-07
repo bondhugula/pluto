@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # for cubic tile sizes (all three tile sizes equal)
 # Usage: ./pltuner-cubic <source file with SCoP>
