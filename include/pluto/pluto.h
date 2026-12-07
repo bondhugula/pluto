@@ -13,11 +13,9 @@
 #ifndef PLUTO_PLUTO_H
 #define PLUTO_PLUTO_H
 
-typedef struct isl_union_set isl_union_set;
-typedef struct isl_union_map isl_union_map;
-
 #include "isl/ctx.h"
-#include <stdbool.h>
+#include "isl/union_map_type.h"
+
 #include <stdint.h>
 
 typedef struct pluto_matrix PlutoMatrix;
