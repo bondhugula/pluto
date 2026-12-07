@@ -38,10 +38,7 @@ enum fusionType {
   kSmartFuse,
 
   /* Fuses SCCs only if fusion does not result in loss of parallelism. */
-  kTypedFuse,
-
-  /* Typed fuse at outer levels, max fuse at inner levels. */
-  kHybridFuse
+  kTypedFuse
 };
 typedef enum fusionType FusionType;
 
@@ -63,22 +60,6 @@ struct plutoOptions {
 
   /* Extract scop information from libpet */
   int pet;
-
-  /* Dynamic scheduling using Synthesized Runtime Interface. */
-  int dynschedule;
-
-  /* Dynamic scheduling - previous technique of building the entire task graph
-   * in memory using Intel TBB Flow Graph scheduler */
-  int dynschedule_graph;
-
-  // Dynamic scheduling - previous technique of building the entire task graph
-  // in memory using a custom DAG scheduler.
-  // No longer maintained
-  // TODO: remove this!
-  int dynschedule_graph_old;
-
-  /* consider transitive dependences between tasks */
-  int dyn_trans_deps_tasks;
 
   /* Enables concurrent startup along dimensions  */
   int fulldiamondtile;
@@ -110,9 +91,6 @@ struct plutoOptions {
 
   /* Typed fuse at outer levels, max fuse at inner levels */
   int hybridcut;
-
-  /* for debugging - print default cloog-style total */
-  int scancount;
 
   /* parameters will be assumed to be at least this much */
   /* This is appended to the context passed to cloog */
@@ -151,9 +129,6 @@ struct plutoOptions {
 
   /* More debugging output */
   int moredebug;
-
-  /* Not implemented yet: Don't output anything unless something fails */
-  int quiet;
 
   /* Identity transformation */
   int identity;
