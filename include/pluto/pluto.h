@@ -59,7 +59,8 @@ struct plutoOptions {
   /* Extract scop information from libpet */
   int pet;
 
-  /* Enables concurrent startup along dimensions  */
+  /* Enables concurrent startup along all dimensions of a band rather than
+   * just one; used with diamond tiling. */
   int fulldiamondtile;
 
   /* Parallelization */
@@ -84,7 +85,8 @@ struct plutoOptions {
   /* Decides the fusion algorithm */
   FusionType fuse;
 
-  /* For experimental purposes with dfp */
+  /* With DFP, delay the cut between SCCs of different dimensionalities until
+   * no hyperplane can be found. Experimental. */
   int delayed_cut;
 
   /* Typed fuse at outer levels, max fuse at inner levels */
@@ -218,21 +220,22 @@ struct plutoOptions {
 };
 typedef struct plutoOptions PlutoOptions;
 
-PlutoOptions *pluto_options_alloc();
-void pluto_options_free(PlutoOptions *);
+PlutoOptions *pluto_options_alloc(void);
+void pluto_options_free(PlutoOptions *options);
 
 typedef struct plutoContext {
   PlutoOptions *options;
 } PlutoContext;
 
-PlutoContext *pluto_context_alloc();
+PlutoContext *pluto_context_alloc(void);
 void pluto_context_free(PlutoContext *context);
 
 /// Run the Pluto transformation algorithm on the provided domains and
 /// dependences. Read and write accesses can be optionally provided (NULL
 /// otherwise); if they are provided, they are exploited for certain late
 /// transformations (for intra-tile optimization in particular). Returns the
-/// schedules as an isl_union_map, ownership of which is with the caller.
+/// schedules as an isl_union_map, ownership of which is with the caller, or
+/// NULL on failure.
 __isl_give isl_union_map *pluto_transform(__isl_take isl_union_set *domains,
                                           __isl_take isl_union_map *dependences,
                                           __isl_take isl_union_map *reads,
@@ -242,8 +245,9 @@ __isl_give isl_union_map *pluto_transform(__isl_take isl_union_set *domains,
 /// Use the Pluto transformation algorithm on the domains cum schedules provided
 /// in `schedules' and with the read and write access relations provided in
 /// `reads' and `writes' respectively. Returns the schedules as an
-/// isl_union_map, ownership of which is with the caller. Note that the returned
-/// schedules encode both the mapping and the set information.
+/// isl_union_map, ownership of which is with the caller, or NULL on failure.
+/// Note that the returned schedules encode both the mapping and the set
+/// information.
 __isl_give isl_union_map *pluto_schedule(__isl_take isl_union_map *schedules,
                                          __isl_take isl_union_map *reads,
                                          __isl_take isl_union_map *writes,
@@ -260,6 +264,14 @@ struct remapping {
 };
 typedef struct remapping Remapping;
 
+/// Run the Pluto transformation algorithm on the domains and dependences
+/// provided as strings, and return the schedules as a string in
+/// `*schedules_str_buffer_ptr' (free it with pluto_schedules_strbuf_free()) and
+/// the remapping in `*remapping_ptr'. If the `parallel' option is set,
+/// `p_loops[0]' is set to a malloc'ed comma-separated list of the number of
+/// parallel loops followed by their depths (1-indexed). On failure,
+/// `*schedules_str_buffer_ptr', `*remapping_ptr' and, if the `parallel' option
+/// is set, `p_loops[0]' are set to NULL.
 // This function is a HACK. The reason this exists is to allow for easy FFI
 // between PolyMage and Pluto. Sending isl objects from PyIsl to libpluto is
 // hard (because PyIsl does not seem to have a way to access the underlying C
@@ -270,13 +282,17 @@ void pluto_schedule_str(const char *domains_str, const char *dependences_str,
                         char **schedules_str_buffer_ptr, char **p_loops,
                         Remapping **remapping_ptr, PlutoContext *context);
 
+/// Run the Pluto transformation algorithm on the domains and dependences
+/// provided as strings, and store only the remapping in `*remapping'. On
+/// failure, the remapping is empty.
 void pluto_get_remapping_str(const char *domains_str,
                              const char *dependences_str, PlutoContext *context,
                              Remapping *remapping);
 
+/// Free the matrices and divs of `remapping'; not the structure itself.
 void pluto_remapping_free(Remapping remapping);
 
-/// Free the string stored in schedules_str_buffer_ptr.
+/// Free the schedules string returned by pluto_schedule_str().
 void pluto_schedules_strbuf_free(char *schedules_str_buffer);
 
 #if defined(__cplusplus)

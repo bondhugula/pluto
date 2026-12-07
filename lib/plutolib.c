@@ -548,8 +548,8 @@ static __isl_give isl_union_map *pluto_parallel_schedule_with_remapping(
 }
 
 /// A wrapper around pluto_parallel_schedule_with_remapping(). This method
-/// accepts the domains, dependences and PlutoOptions as strings and returns a
-/// transformed schedule, remapping and parallel loops.
+/// accepts the domains and dependences as strings and returns a transformed
+/// schedule, remapping and parallel loops.
 // This function is a HACK. The reason this exists is to allow for easy FFI
 // between PolyMage and Pluto. Sending isl objects from PyIsl to libpluto is
 // hard (because PyIsl does not seem to have a way to access the underlying C
