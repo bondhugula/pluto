@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/time.h>
 
 #include "isl/ctx.h"
 #include "isl/id.h"
@@ -26,14 +27,39 @@
 
 #include "constraints.h"
 #include "math_support.h"
-#include "pluto.h"
 #include "pluto/matrix.h"
+#include "pluto/osl_pluto.h"
 #include "pluto/pluto.h"
+#include "pluto_internal.h"
 #include "program.h"
 
-/// Run Pluto on the supplied PlutoProg.
-static int pluto_schedule_prog(PlutoProg *prog) {
+static double rtclock() {
+  struct timeval Tp;
+  int stat = gettimeofday(&Tp, NULL);
+  if (stat != 0)
+    printf("Error return from gettimeofday: %d", stat);
+  return (Tp.tv_sec + Tp.tv_usec * 1.0e-6);
+}
+
+/// Validate the options of `context' at a libpluto entry point. Returns false
+/// (after reporting it unless silent) if they are inconsistent.
+static bool libpluto_options_validate(PlutoContext *context) {
+  if (pluto_options_validate(context->options))
+    return true;
+  if (!context->options->silent) {
+    printf("[libpluto] invalid options, returning NULL\n");
+  }
+  return false;
+}
+
+/// Run Pluto on the supplied PlutoProg. Options are expected to have been
+/// validated by the caller (see pluto_options_validate). Returns non-zero if
+/// the auto-transformation failed; Pluto then falls back to the original
+/// (identity) transformation and the rest of the pipeline is still run on it.
+int pluto_schedule_prog(PlutoProg *prog) {
+  // Set global var for rest of Pluto.
   PlutoOptions *options = prog->context->options;
+  int failed = 0;
 
   unsigned dim_sum = 0;
   for (unsigned i = 0; i < prog->nstmts; i++) {
@@ -48,11 +74,16 @@ static int pluto_schedule_prog(PlutoProg *prog) {
     fprintf(stdout, "[Pluto] Number of parameters: %d\n", prog->npar);
   }
 
+  if (options->iss) {
+    pluto_iss_dep(prog);
+  }
+
+  double t_start = rtclock();
   /* Auto transformation */
   if (!options->identity) {
-    if (pluto_auto_transform(prog))
-      return 1;
+    failed = pluto_auto_transform(prog);
   }
+  prog->auto_transform_time = rtclock() - t_start;
 
   pluto_compute_dep_directions(prog);
   pluto_compute_dep_satisfaction(prog);
@@ -101,7 +132,8 @@ static int pluto_schedule_prog(PlutoProg *prog) {
     printf("\n");
     pluto_loops_free(ploops, nploops);
   }
-  return 0;
+
+  return failed;
 }
 
 /* Temporary data structure used inside extract_basic_set.
@@ -282,9 +314,9 @@ static isl_stat stmt_filter(__isl_take isl_map *map, void *user) {
 
 /// Get schedules in ISL format from PlutoProg's transformations.
 // TODO: remove the need for the isl_space argument.
-static __isl_give isl_union_map *
-pluto_schedules_to_isl(PlutoProg *prog, __isl_take isl_space *space,
-                       isl_ctx *ctx) {
+__isl_give isl_union_map *pluto_schedules_to_isl(PlutoProg *prog,
+                                                 __isl_take isl_space *space) {
+  isl_ctx *ctx = isl_space_get_ctx(space);
   /* Construct isl_union_map for pluto schedules */
   isl_union_map *schedules = isl_union_map_empty(isl_space_copy(space));
   for (unsigned i = 0; i < prog->nstmts; i++) {
@@ -319,7 +351,7 @@ pluto_schedules_to_isl(PlutoProg *prog, __isl_take isl_space *space,
 /// Construct PlutoProg given domains and dependences in ISL structures.
 /// `reads' and `writes' are optional. PlutoAccesses are constructed when they
 /// are not set to NULL.
-static PlutoProg *pluto_prog_from_isl_domains_dependences(
+PlutoProg *pluto_prog_from_isl_domains_dependences(
     __isl_take isl_union_set *domains, __isl_take isl_union_map *dependences,
     __isl_take isl_union_map *reads, __isl_take isl_union_map *writes,
     PlutoContext *context) {
@@ -396,7 +428,14 @@ __isl_give isl_union_map *pluto_transform(__isl_take isl_union_set *domains,
                                           __isl_take isl_union_map *reads,
                                           __isl_take isl_union_map *writes,
                                           PlutoContext *context) {
-  isl_ctx *ctx = isl_union_set_get_ctx(domains);
+  if (!libpluto_options_validate(context)) {
+    isl_union_set_free(domains);
+    isl_union_map_free(dependences);
+    isl_union_map_free(reads);
+    isl_union_map_free(writes);
+    return NULL;
+  }
+
   isl_space *space = isl_union_set_get_space(domains);
 
   PlutoProg *prog = pluto_prog_from_isl_domains_dependences(
@@ -418,7 +457,7 @@ __isl_give isl_union_map *pluto_transform(__isl_take isl_union_set *domains,
     return NULL;
   }
 
-  isl_union_map *schedules = pluto_schedules_to_isl(prog, space, ctx);
+  isl_union_map *schedules = pluto_schedules_to_isl(prog, space);
 
   pluto_prog_free(prog);
 
@@ -457,10 +496,9 @@ __isl_give isl_union_map *pluto_schedule(__isl_take isl_union_map *schedules,
 }
 
 /// Construct a remapping matrix for the transformations in prog's statements
-/// and return that.
-static Remapping *pluto_get_remapping(PlutoProg *prog) {
+/// and store it in `remapping'.
+void pluto_get_remapping(PlutoProg *prog, Remapping *remapping) {
   PlutoContext *context = prog->context;
-  Remapping *remapping = (Remapping *)malloc(sizeof(Remapping));
   remapping->nstmts = prog->nstmts;
   remapping->stmt_inv_matrices =
       (PlutoMatrix **)malloc(sizeof(PlutoMatrix *) * prog->nstmts);
@@ -473,13 +511,18 @@ static Remapping *pluto_get_remapping(PlutoProg *prog) {
         printf("[libpluto] Statement %d Id- %d\n", i, prog->stmts[i]->id));
     PLUTO_DEBUG(pluto_matrix_print(stdout, remapping->stmt_inv_matrices[i]));
   }
-  return remapping;
 }
 
 static Remapping *
 pluto_schedule_and_get_remapping(__isl_take isl_union_set *domains,
                                  __isl_take isl_union_map *dependences,
                                  PlutoContext *context) {
+  if (!libpluto_options_validate(context)) {
+    isl_union_set_free(domains);
+    isl_union_map_free(dependences);
+    return NULL;
+  }
+
   PlutoProg *prog = pluto_prog_from_isl_domains_dependences(
       domains, dependences, NULL, NULL, context);
 
@@ -496,7 +539,8 @@ pluto_schedule_and_get_remapping(__isl_take isl_union_set *domains,
     return NULL;
   }
 
-  Remapping *remapping = pluto_get_remapping(prog);
+  Remapping *remapping = (Remapping *)malloc(sizeof(Remapping));
+  pluto_get_remapping(prog, remapping);
   pluto_prog_free(prog);
   return remapping;
 }
@@ -511,7 +555,12 @@ static __isl_give isl_union_map *pluto_parallel_schedule_with_remapping(
     __isl_take isl_union_set *domains, __isl_take isl_union_map *dependences,
     Ploop ***ploops, unsigned *nploops, Remapping **remap,
     PlutoContext *context) {
-  isl_ctx *ctx = isl_union_set_get_ctx(domains);
+  if (!libpluto_options_validate(context)) {
+    isl_union_set_free(domains);
+    isl_union_map_free(dependences);
+    return NULL;
+  }
+
   isl_space *space = isl_union_set_get_space(domains);
 
   *ploops = NULL;
@@ -535,12 +584,14 @@ static __isl_give isl_union_map *pluto_parallel_schedule_with_remapping(
     return NULL;
   }
 
-  *remap = pluto_get_remapping(prog);
+  Remapping *remapping = (Remapping *)malloc(sizeof(Remapping));
+  pluto_get_remapping(prog, remapping);
+  *remap = remapping;
 
   if (context->options->parallel)
     *ploops = pluto_get_dom_parallel_loops(prog, nploops);
 
-  isl_union_map *schedules = pluto_schedules_to_isl(prog, space, ctx);
+  isl_union_map *schedules = pluto_schedules_to_isl(prog, space);
 
   pluto_prog_free(prog);
 
@@ -640,4 +691,178 @@ void pluto_remapping_free(Remapping remapping) {
 
 void pluto_schedules_strbuf_free(char *schedules_str_buffer) {
   free(schedules_str_buffer);
+}
+
+/// Run Pluto on an OpenSCoP scop. The scop is updated in place with the
+/// computed schedules and loop information, and returned. Returns NULL on
+/// failure, in which case the scop is left untouched.
+osl_scop_p pluto_schedule_osl(osl_scop_p scop, PlutoContext *context) {
+  if (scop == NULL || scop->statement == NULL) {
+    return NULL;
+  }
+
+  if (!libpluto_options_validate(context)) {
+    return NULL;
+  }
+
+  PlutoProg *prog = osl_scop_to_pluto_prog(scop, context);
+  if (prog == NULL) {
+    return NULL;
+  }
+
+  if (pluto_schedule_prog(prog)) {
+    /* Failure */
+    pluto_prog_free(prog);
+
+    if (!context->options->silent) {
+      printf("[libpluto] failure, returning NULL scop\n");
+    }
+    return NULL;
+  }
+
+  pluto_populate_scop(scop, prog, context);
+  pluto_prog_free(prog);
+
+  return scop;
+}
+
+bool pluto_options_validate(PlutoOptions *options) {
+  /* Make options consistent. */
+  if (options->isldep && options->candldep) {
+    printf("[pluto] ERROR: only one of isldep and candldep should be "
+           "specified)\n");
+    return false;
+  }
+
+  /* isldep is the default */
+  if (!options->isldep && !options->candldep) {
+    options->isldep = 1;
+  }
+
+  if (options->lastwriter && options->candldep) {
+    printf("[pluto] ERROR: --lastwriter is only supported with --isldep\n");
+    return false;
+  }
+
+  if (options->second_level_tile && options->find_tile_sizes) {
+    printf("[pluto] ERROR: Automatic tile size selection is supported only for "
+           "one level of tiling\n");
+    return false;
+  }
+
+  if (options->diamondtile == 1 && options->tile == 0) {
+    options->diamondtile = 0;
+  }
+  if (options->fulldiamondtile == 1 && options->tile == 0) {
+    fprintf(stdout,
+            "Warning: diamond tiling is enabled but tiling is not enabled\n"
+            "Turning off diamond tiling\n");
+    options->diamondtile = 0;
+    options->fulldiamondtile = 0;
+  }
+
+  if (options->multipar == 1 && options->parallel == 0) {
+    fprintf(stdout,
+            "Warning: multipar needs parallel to be on; turning on parallel\n");
+    options->parallel = 1;
+  }
+
+  if (options->hybridcut && !(options->fuse == kTypedFuse)) {
+    options->fuse = kTypedFuse;
+  }
+
+#if defined GLPK || defined GUROBI
+  if (options->lp && !(options->glpk || options->gurobi)) {
+    if (!options->silent) {
+      printf("[pluto] LP option available with a LP solver only. Using GLPK "
+             "for lp solving\n");
+    }
+    options->glpk = 1;
+  }
+
+  /* Enable dfp framework with typedfuse or hybridfuse */
+  if ((options->fuse == kTypedFuse || options->delayed_cut) && !options->dfp) {
+    printf(
+        "[pluto] Typed or hybrid fusion is available with DFP framework only. "
+        "Using the dfp framework.\n");
+    options->dfp = 1;
+  }
+
+  if (options->scc_cluster && !options->dfp) {
+    printf("[pluto] WARNING: SCC clustering heuristics available wit DFP "
+           "framework only.  Using the dfp framework\n");
+  }
+
+  /* By default Pluto-dfp uses lp. */
+  if (options->dfp && !options->ilp) {
+    options->lp = 1;
+  }
+
+  if (options->dfp && !(options->glpk || options->gurobi)) {
+    if (!options->silent) {
+      printf("[pluto] Dfp framework is currently supported with GLPK and "
+             "Gurobi solvers.\n");
+      printf("[pluto] Using GLPK for constraint solving [default]. Use "
+             "--gurobi to use Gurobi instead of GLPK.\n");
+    }
+    options->glpk = 1;
+  }
+
+  if (options->glpk || options->gurobi) {
+    /* Turn off islsolve */
+    options->islsolve = 0;
+    options->pipsolve = 0;
+  }
+#endif
+
+  // If --pipsolve is provided, disable islsolve.
+  if (options->pipsolve) {
+    options->islsolve = 0;
+  }
+
+  if (options->dfp && !(options->glpk || options->gurobi)) {
+    printf("[pluto] ERROR: DFP framework is currently supported with GLPK or "
+           "GUROBI solvers only. Run ./configure --help to for more "
+           "information on using different solvers with Pluto.\n");
+    return false;
+  }
+
+  if (options->fuse == kTypedFuse && !options->dfp) {
+    printf("[pluto] ERROR: Typed or hybrid fusion is available with dfp "
+           "framework only which requires an LP solver. Configure pluto with "
+           "--enable-glpk or --enable-gurobi\n");
+    return false;
+  }
+  if (options->delayed_cut && !options->dfp) {
+    printf("[pluto] ERROR: Delayedcut is available with dfp "
+           "framework only which requires an LP solver. Configure pluto with "
+           "--enable-glpk or --enable-gurobi\n");
+    return false;
+  }
+
+  /* Make lastwriter default with dfp. This removes transitive dependences and
+   * hence reduces FCG construction time. */
+  if (options->dfp && !options->lastwriter) {
+    if (!options->silent) {
+      printf("[pluto] Enabling lastwriter dependence analysis with DFP\n");
+    }
+    options->lastwriter = 1;
+  }
+
+  /* Typed fuse is available with clustered FCG approach only */
+  if (options->fuse == kTypedFuse && options->dfp && !options->scc_cluster) {
+    if (!options->silent) {
+      printf("[pluto] Typed fuse supported only with clustered FCG approach. "
+             "Turning on SCC clustering\n");
+    }
+    options->scc_cluster = 1;
+  }
+
+  if (options->dfp && options->per_cc_obj) {
+    printf("[pluto] ERROR: Per CC connected component objective is not "
+           "supported with DFP framework.\n");
+    return false;
+  }
+
+  return true;
 }

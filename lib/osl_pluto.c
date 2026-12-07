@@ -11,14 +11,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "osl_pluto.h"
+#include "pluto/osl_pluto.h"
 
 #include "constraints.h"
 #include "math_support.h"
-#include "pluto.h"
 #include "pluto/matrix.h"
 #include "pluto/pluto.h"
-#include "pluto_codegen_if.h"
+#include "pluto_internal.h"
+#include "post_transform.h"
 #include "program.h"
 
 #include "candl/candl.h"
@@ -1748,4 +1748,98 @@ PlutoProg *osl_scop_to_pluto_prog(osl_scop_p scop, PlutoContext *context) {
   }
 
   return prog;
+}
+
+/*
+ * Get a list of to-be-parallelized loops frop PlutoProg.
+ */
+osl_loop_p pluto_get_parallel_loop_list(const PlutoProg *prog,
+                                        int vloopsfound) {
+  unsigned i, j, nploops;
+  osl_loop_p ret_loop = NULL;
+  PlutoContext *context = prog->context;
+
+  Ploop **ploops = pluto_get_dom_parallel_loops(prog, &nploops);
+
+  PLUTO_DEBUG(printf("[pluto_parallel_loop_list] parallelizable loops\n"););
+  PLUTO_DEBUG(pluto_loops_print(ploops, nploops););
+
+  for (i = 0; i < nploops; i++) {
+    osl_loop_p newloop = osl_loop_malloc();
+
+    char iter[13];
+    snprintf(iter, sizeof(iter), "t%d", ploops[i]->depth + 1);
+    newloop->iter = strdup(iter);
+
+    newloop->nb_stmts = ploops[i]->nstmts;
+    newloop->stmt_ids = (int *)malloc(ploops[i]->nstmts * sizeof(int));
+    unsigned max_depth = 0;
+    for (j = 0; j < ploops[i]->nstmts; j++) {
+      Stmt *stmt = ploops[i]->stmts[j];
+      newloop->stmt_ids[j] = stmt->id + 1;
+
+      if (stmt->trans->nrows > max_depth)
+        max_depth = stmt->trans->nrows;
+    }
+
+    newloop->directive |= OSL_LOOP_DIRECTIVE_PARALLEL;
+    char *private_vars = (char *)malloc(128);
+    private_vars[0] = '\0';
+    if (vloopsfound)
+      strcpy(private_vars, "lbv, ubv");
+    unsigned depth = ploops[i]->depth + 1;
+    for (depth++; depth <= max_depth; depth++) {
+      sprintf(private_vars + strlen(private_vars), "t%d,", depth);
+    }
+    if (strlen(private_vars))
+      private_vars[strlen(private_vars) - 1] = '\0'; // remove last comma
+    newloop->private_vars = strdup(private_vars);
+    free(private_vars);
+
+    // add new loop to looplist
+    osl_loop_add(newloop, &ret_loop);
+  }
+
+  pluto_loops_free(ploops, nploops);
+
+  return ret_loop;
+}
+
+/// Get a list of to-be-vectorized loops from PlutoProg.
+osl_loop_p pluto_get_vector_loop_list(const PlutoProg *prog) {
+  unsigned i, j, nploops;
+  osl_loop_p ret_loop = NULL;
+  PlutoContext *context = prog->context;
+
+  Ploop **ploops = pluto_get_parallel_loops(prog, &nploops);
+
+  for (i = 0; i < nploops; i++) {
+    /* Only the innermost ones */
+    if (!pluto_loop_is_innermost(ploops[i], prog))
+      continue;
+
+    PLUTO_DEBUG(printf("[pluto_get_vector_loop_list] marking loop\n"););
+    PLUTO_DEBUG(pluto_loop_print(ploops[i]););
+
+    osl_loop_p newloop = osl_loop_malloc();
+
+    char iter[13];
+    snprintf(iter, sizeof(iter), "t%d", ploops[i]->depth + 1);
+    newloop->iter = strdup(iter);
+
+    newloop->nb_stmts = ploops[i]->nstmts;
+    newloop->stmt_ids = (int *)malloc(ploops[i]->nstmts * sizeof(int));
+    for (j = 0; j < ploops[i]->nstmts; j++) {
+      newloop->stmt_ids[j] = ploops[i]->stmts[j]->id + 1;
+    }
+
+    newloop->directive |= OSL_LOOP_DIRECTIVE_VECTOR;
+
+    // add new loop to looplist
+    osl_loop_add(newloop, &ret_loop);
+  }
+
+  pluto_loops_free(ploops, nploops);
+
+  return ret_loop;
 }

@@ -380,6 +380,9 @@ struct plutoProg {
   // Time taken by tile size selection model
   double tss_time;
 
+  /* Time taken by auto transformation */
+  double auto_transform_time;
+
   long int num_lp_calls;
 
   PlutoContext *context;
@@ -466,6 +469,7 @@ unsigned dep_satisfaction_update(PlutoProg *prog, unsigned level);
 int deps_satisfaction_check(PlutoProg *prog);
 
 int generate_declarations(const PlutoProg *prog, FILE *outfp);
+int get_first_point_loop(Stmt *stmt, const PlutoProg *prog);
 int pluto_gen_cloog_code(const PlutoProg *prog, int cloogf, int cloogl,
                          FILE *cloogfp, FILE *outfp);
 void pluto_add_given_stmt(PlutoProg *prog, Stmt *stmt);
@@ -531,6 +535,8 @@ void populate_scaling_csr_matrices_for_pluto_program(int ***index,
                                                      PlutoProg *prog);
 PlutoMatrix *construct_cplex_objective(const PlutoConstraints *cst,
                                        const PlutoProg *prog);
+
+int pluto_schedule_prog(PlutoProg *prog);
 
 #if defined(GLPK) || defined(GUROBI)
 Graph *build_fusion_conflict_graph(PlutoProg *prog, int *colour,
