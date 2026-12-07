@@ -199,6 +199,10 @@ printf '%-50s ' test_libpluto
 ./test_libpluto | $FILECHECK @top_srcdir@/test/test_libpluto.c
 check_ret_val_emit_status
 
+printf '%-50s ' test_libpluto_osl
+./test_libpluto_osl @top_srcdir@/test/simple-case-computation.scop @top_srcdir@/test/simple-case-verification.scop | $FILECHECK @top_srcdir@/test/test_libpluto_osl.c
+check_ret_val_emit_status
+
 # Unit tests
 echo -e "\nUnit tests"
 echo "==============="
