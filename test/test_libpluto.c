@@ -21,6 +21,7 @@
  */
 #include "pluto/pluto.h"
 #include "isl/union_map.h"
+#include <stdlib.h>
 #include "isl/union_set.h"
 
 void run_test_and_cleanup(const char *domains_str, const char *deps_str,
@@ -183,9 +184,11 @@ void test6_diamond_tiling_with_scalar_dimension(PlutoContext *context) {
 
 // Same input as TEST CASE 1, but driving the PlutoProg-level API directly.
 // CHECK-LABEL: *** TEST CASE test_prog_api ***
+// CHECK: nvar = 2, npar = 1
 // CHECK: T(S1): (i0, 0, 0)
 // CHECK: T(S2): (i0, 1, i1)
 // CHECK: T(S3): (i0, 2, 0)
+// CHECK: [n] -> { S_0[i0] -> [i0, 0, 0]; S_1[i0, i1] -> [i0, 1, i1]; S_2[i0] -> [i0, 2, 0] }
 // CHECK: remapping: 3 statements
 void test_prog_api(PlutoContext *context) {
   printf("\n\n*** TEST CASE test_prog_api ***\n\n");
@@ -210,6 +213,8 @@ void test_prog_api(PlutoContext *context) {
 
   PlutoProg *prog = pluto_prog_from_isl_domains_dependences(domains, deps,
                                                             NULL, NULL, context);
+  pluto_prog_print(stdout, prog);
+
   if (pluto_schedule_prog(prog)) {
     printf("Scheduling failed!\n");
   }
@@ -228,6 +233,94 @@ void test_prog_api(PlutoContext *context) {
 
   pluto_prog_free(prog);
   isl_ctx_free(ctx);
+}
+
+// A 2-d loop nest with a dependence carried by the outer loop only, used by the
+// PlutoProg tests below that pass access relations.
+static const char *acc_domains_str =
+    "[n] -> { S_0[i, j] : 0 <= i < n and 0 <= j < n }";
+static const char *acc_deps_str =
+    "[n] -> { S_0[i, j] -> S_0[i + 1, j] : 0 <= i < n - 1 and 0 <= j < n }";
+static const char *acc_reads_str = "[n] -> { S_0[i, j] -> A[i, j] }";
+static const char *acc_writes_str = "[n] -> { S_0[i, j] -> A[i + 1, j] }";
+
+/// Build a PlutoProg from the access test inputs (`reads' and/or `writes' may
+/// be omitted), schedule it and print the schedules.
+static void run_prog_api_with_accesses(PlutoContext *context, bool with_reads,
+                                       bool with_writes) {
+  isl_ctx *ctx = isl_ctx_alloc();
+  isl_union_set *domains = isl_union_set_read_from_str(ctx, acc_domains_str);
+  isl_union_map *deps = isl_union_map_read_from_str(ctx, acc_deps_str);
+  isl_union_map *reads =
+      with_reads ? isl_union_map_read_from_str(ctx, acc_reads_str) : NULL;
+  isl_union_map *writes =
+      with_writes ? isl_union_map_read_from_str(ctx, acc_writes_str) : NULL;
+  isl_space *space = isl_union_set_get_space(domains);
+
+  PlutoProg *prog = pluto_prog_from_isl_domains_dependences(
+      domains, deps, reads, writes, context);
+  if (pluto_schedule_prog(prog)) {
+    printf("Scheduling failed!\n");
+  }
+
+  isl_union_map *schedules = pluto_schedules_to_isl(prog, space);
+  isl_printer *printer = isl_printer_to_file(ctx, stdout);
+  printer = isl_printer_print_union_map(printer, schedules);
+  printf("\n");
+  isl_printer_free(printer);
+  isl_union_map_free(schedules);
+
+  pluto_prog_free(prog);
+  isl_ctx_free(ctx);
+}
+
+// The accesses make intra-tile optimization move i1 (stride-1 for A) innermost
+// within the tile.
+// CHECK-LABEL: *** TEST CASE test_prog_api_with_accesses ***
+// CHECK: [n] -> { S_0[i0, i1] -> [o0, o1, i0, i1] : -31 + i1 <= 32o0 <= i1 and -31 + i0 <= 32o1 <= i0 }
+void test_prog_api_with_accesses(PlutoContext *context) {
+  printf("\n\n*** TEST CASE test_prog_api_with_accesses ***\n\n");
+  run_prog_api_with_accesses(context, true, true);
+}
+
+// Only one of reads/writes given: accesses are ignored (no intra-tile
+// optimization, unlike above), and the one given must still be released (checked with ASan/valgrind).
+// CHECK-LABEL: *** TEST CASE test_prog_api_partial_accesses ***
+// CHECK: [n] -> { S_0[i0, i1] -> [o0, o1, i1, i0] : -31 + i1 <= 32o0 <= i1 and -31 + i0 <= 32o1 <= i0 }
+// CHECK: [n] -> { S_0[i0, i1] -> [o0, o1, i1, i0] : -31 + i1 <= 32o0 <= i1 and -31 + i0 <= 32o1 <= i0 }
+void test_prog_api_partial_accesses(PlutoContext *context) {
+  printf("\n\n*** TEST CASE test_prog_api_partial_accesses ***\n\n");
+  run_prog_api_with_accesses(context, true, false);
+  run_prog_api_with_accesses(context, false, true);
+}
+
+// pluto_schedule_str goes through pluto_parallel_schedule_with_remapping: the
+// schedule, the parallel loops (as "<count>,<depth>,...") and the remapping.
+// CHECK-LABEL: *** TEST CASE test_schedule_str ***
+// CHECK: schedule: [n] -> { S_0[i0, i1] -> [o0, o1, i1, i0] : -31 + i1 <= 32o0 <= i1 and -31 + i0 <= 32o1 <= i0 }
+// CHECK: parallel loops: 1,1{{$}}
+// CHECK: remapping: 1 statements
+void test_schedule_str(PlutoContext *context) {
+  printf("\n\n*** TEST CASE test_schedule_str ***\n\n");
+
+  char *schedules_str = NULL;
+  char *p_loops = NULL;
+  Remapping *remapping = NULL;
+  pluto_schedule_str(acc_domains_str, acc_deps_str, &schedules_str, &p_loops,
+                     &remapping, context);
+  if (!schedules_str) {
+    printf("No schedule found!\n");
+    return;
+  }
+
+  printf("schedule: %s\n", schedules_str);
+  printf("parallel loops: %s\n", p_loops ? p_loops : "(none)");
+  printf("remapping: %u statements\n", remapping->nstmts);
+
+  pluto_schedules_strbuf_free(schedules_str);
+  free(p_loops);
+  pluto_remapping_free(*remapping);
+  free(remapping);
 }
 
 // CHECK-LABEL: *** TEST CASE test_lib_pluto_schedule ***
@@ -288,6 +381,9 @@ int main() {
   test5(context);
   test6_diamond_tiling_with_scalar_dimension(context);
   test_prog_api(context);
+  test_prog_api_with_accesses(context);
+  test_prog_api_partial_accesses(context);
+  test_schedule_str(context);
 
   options->tile = 0;
   options->diamondtile = 0;

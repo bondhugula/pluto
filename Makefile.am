@@ -21,6 +21,7 @@ MAY_OSL =
 else
 MAY_OSL = openscop
 OSL_INCLUDE += -I$(top_srcdir)/openscop/include -I$(top_builddir)/openscop/include
+OSL_LIBADD += $(top_builddir)/openscop/libosl.la
 endif
 if EXTERNAL_CANDL
 MAY_CANDL =
@@ -52,7 +53,7 @@ else
 bin_SCRIPTS = getversion.sh
 endif
 
-CLEANFILES = $(bin_SCRIPTS) parsetab.py test_libpluto unit_tests
+CLEANFILES = $(bin_SCRIPTS) parsetab.py test_libpluto test_libpluto_osl unit_tests
 EXTRA_DIST = polycc.sh.in  examples test
 
 pkginclude_HEADERS = \
@@ -90,8 +91,23 @@ pclean:
 test_libpluto: test/test_libpluto.c
 	libtool --mode=link --tag=CC $(CC) $(CFLAGS) $<  -Llib/.libs/ -I $(top_srcdir)/include $(ISL_INCLUDE) $(ISL_LIBADD) -lpluto -lgomp -o test_libpluto
 
+test_libpluto_osl: test/test_libpluto_osl.c
+	libtool --mode=link --tag=CC $(CC) $(CFLAGS) $<  -Llib/.libs/ -I $(top_srcdir)/include $(ISL_INCLUDE) $(OSL_INCLUDE) $(ISL_LIBADD) $(OSL_LDFLAGS) $(OSL_LIBADD) -lpluto -lgomp -o test_libpluto_osl
+
 unit_tests: test/unit_tests.c
 	libtool --mode=link --tag=CC $(CC) $(CFLAGS) $< -Llib/.libs/ -I $(top_srcdir)/include $(ISL_INCLUDE) $(ISL_LIBADD) -I$(top_srcdir)/lib -lpluto -o unit_tests
+
+# Check that each installed header compiles on its own, as C and C++, with only
+# the public include directory (not lib/, which holds the private headers).
+check-headers:
+	@for h in $(pkginclude_HEADERS); do \
+	  inc=pluto/`basename $$h`; \
+	  echo "check-headers: $$inc"; \
+	  echo "#include <$$inc>" | $(CC) $(CFLAGS) -fsyntax-only -x c -I$(top_srcdir)/include $(ISL_INCLUDE) $(OSL_INCLUDE) - || exit 1; \
+	  echo "#include <$$inc>" | $(CXX) $(CXXFLAGS) -fsyntax-only -x c++ -I$(top_srcdir)/include $(ISL_INCLUDE) $(OSL_INCLUDE) - || exit 1; \
+	done
+
+.PHONY: check-headers
 
 force:
 	true
@@ -103,7 +119,7 @@ if BUILD_POLYCC
 pluto: libpluto
 	$(MAKE) $(MFLAGS) -C tool pluto
 
-check-pluto: polycc test_libpluto unit_tests test.sh
+check-pluto: polycc test_libpluto test_libpluto_osl unit_tests test.sh check-headers
 	$(BASH) ./test.sh
 
 test-alt: polycc pluto
@@ -118,7 +134,8 @@ test-alt: polycc pluto
 	./test-alt.sh --silent --nofuse
 	./test-alt.sh --silent --iss
 else
-check-pluto: test_libpluto unit_tests
-	$(BASH) test/test_libpluto.sh
-	$(BASH) unit_tests
+check-pluto: test_libpluto test_libpluto_osl unit_tests check-headers
+	./test_libpluto | FileCheck $(top_srcdir)/test/test_libpluto.c
+	./test_libpluto_osl $(top_srcdir)/test/simple-case-computation.scop $(top_srcdir)/test/simple-case-verification.scop | FileCheck $(top_srcdir)/test/test_libpluto_osl.c
+	grep -v "^// " $(top_srcdir)/test/unit_tests.in | ./unit_tests | FileCheck $(top_srcdir)/test/unit_tests.in
 endif
