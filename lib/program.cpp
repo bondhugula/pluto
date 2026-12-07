@@ -835,13 +835,8 @@ PlutoOptions *pluto_options_alloc() {
   options->flic = 0;
   options->tile = 1;
   options->intratileopt = 1;
-  options->dynschedule = 0;
-  options->dynschedule_graph = 0;
-  options->dynschedule_graph_old = 0;
-  options->dyn_trans_deps_tasks = 0;
   options->debug = 0;
   options->moredebug = 0;
-  options->scancount = 0;
   options->parallel = 1;
   options->innerpar = 0;
   options->identity = 0;
