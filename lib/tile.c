@@ -23,63 +23,164 @@
 #include "tile_size_selection_model.h"
 #include "transforms.h"
 
-/* Read tile sizes from file tile.sizes */
-static int read_tile_sizes(int *tile_sizes, int *second_level_tile_size_ratios,
-                           int num_tile_dims, Stmt **stmts, unsigned nstmts,
-                           unsigned firstLoop, PlutoContext *context) {
-  int i;
-  unsigned j;
+/* Reads the integers at the start of the file at `path`, up to the first
+ * one that cannot be read, into a newly allocated `*vals` of `*nvals`
+ * elements. Returns false, and allocates nothing, if the file cannot be
+ * opened. */
+static bool read_ints_from_file(const char *path, int **vals, unsigned *nvals) {
+  FILE *file = fopen(path, "r");
+  if (!file)
+    return false;
 
-  FILE *tsfile = fopen("tile.sizes", "r");
-
-  if (!tsfile)
-    return 0;
-
-  PlutoOptions *options = context->options;
-
-  PLUTO_DEBUG(printf("[pluto] Reading %d tile sizes\n", num_tile_dims););
-
-  if (options->ft >= 0 && options->lt >= 0) {
-    num_tile_dims = options->lt - options->ft + 1;
+  unsigned capacity = 16;
+  *vals = (int *)malloc(capacity * sizeof(int));
+  *nvals = 0;
+  int val;
+  while (fscanf(file, "%d", &val) == 1) {
+    if (*nvals == capacity) {
+      capacity *= 2;
+      *vals = (int *)realloc(*vals, capacity * sizeof(int));
+    }
+    (*vals)[(*nvals)++] = val;
   }
 
-  for (i = 0; i < num_tile_dims; i++) {
+  fclose(file);
+  return true;
+}
+
+/* Sets the first-level tile sizes of the `num_tile_dims` dimensions of a band
+ * starting at depth `first_loop` from `sizes[0..nsizes)`, one value per loop
+ * dimension; scalar dimensions consume no value. `tile_sizes` must hold the
+ * default sizes on entry. When values run out, the remaining loop dimensions
+ * keep the default size, or repeat the last value with
+ * options->tile_sizes_repeat_last. Sets `*nconsumed` to the number of values
+ * used, and returns false if there were not enough of them (with no repeat)
+ * or one of them was invalid, in which case the second-level ratios should
+ * not be read from what follows the sizes. */
+static bool assign_band_tile_sizes(const int *sizes, unsigned nsizes,
+                                   int *tile_sizes, unsigned num_tile_dims,
+                                   Stmt **stmts, unsigned nstmts,
+                                   unsigned first_loop, PlutoOptions *options,
+                                   unsigned *nconsumed) {
+  bool enough = true;
+  unsigned consumed = 0;
+
+  for (unsigned i = 0; i < num_tile_dims; i++) {
+    unsigned j;
     for (j = 0; j < nstmts; j++) {
-      if (pluto_is_hyperplane_loop(stmts[j], firstLoop + i))
+      if (pluto_is_hyperplane_loop(stmts[j], first_loop + i))
         break;
     }
-    int loop = (j < nstmts);
-    if (loop) {
-      if (fscanf(tsfile, "%d", &tile_sizes[i]) != 1)
-        break;
-    } else {
+    if (j == nstmts) {
       /* Size set for scalar dimension doesn't matter */
       tile_sizes[i] = 42;
+      continue;
+    }
+    if (consumed < nsizes) {
+      tile_sizes[i] = sizes[consumed++];
+      if (tile_sizes[i] < 1) {
+        printf("ERROR: invalid tile size %d; using default tile sizes\n",
+               tile_sizes[i]);
+        for (unsigned k = 0; k < num_tile_dims; k++)
+          tile_sizes[k] = DEFAULT_FIRST_LEVEL_TILE_SIZE;
+        *nconsumed = consumed;
+        return false;
+      }
+    } else if (options->tile_sizes_repeat_last && consumed > 0) {
+      tile_sizes[i] = sizes[consumed - 1];
+    } else {
+      /* Keep the default size. */
+      enough = false;
     }
   }
 
-  if (i < num_tile_dims) {
-    printf("WARNING: not enough tile sizes provided\n");
-    fclose(tsfile);
-    return 0;
-  }
+  if (!enough)
+    printf("WARNING: not enough tile sizes provided; using default (%d) for "
+           "the remaining dimensions\n",
+           DEFAULT_FIRST_LEVEL_TILE_SIZE);
 
+  *nconsumed = consumed;
+  return enough;
+}
+
+/* Sets the second-level/first-level tile size ratios of the `num_tile_dims`
+ * dimensions of a band from `ratios[0..nratios)`. When values run out, the
+ * remaining dimensions repeat the last value with
+ * options->tile_sizes_repeat_last; otherwise, all ratios are set to the
+ * default. */
+static void assign_band_l2_tile_size_ratios(const int *ratios, unsigned nratios,
+                                            int *second_level_tile_size_ratios,
+                                            unsigned num_tile_dims,
+                                            PlutoOptions *options) {
+  unsigned i;
   for (i = 0; i < num_tile_dims; i++) {
-    if (fscanf(tsfile, "%d", &second_level_tile_size_ratios[i]) != 1)
+    int ratio;
+    if (i < nratios)
+      ratio = ratios[i];
+    else if (options->tile_sizes_repeat_last && nratios > 0)
+      ratio = ratios[nratios - 1];
+    else
       break;
+    if (ratio < 1) {
+      printf("ERROR: invalid second level tile size ratio %d; using "
+             "default\n",
+             ratio);
+      break;
+    }
+    second_level_tile_size_ratios[i] = ratio;
   }
 
   if (i < num_tile_dims) {
-    if (options->second_level_tile)
+    if (i == nratios && options->second_level_tile)
       printf("WARNING: not enough second level tile sizes provided; using "
              "default\n");
     for (i = 0; i < num_tile_dims; i++) {
       second_level_tile_size_ratios[i] = DEFAULT_SECOND_LEVEL_TILE_SIZE_RATIO;
     }
   }
+}
 
-  fclose(tsfile);
-  return 1;
+/* Sets the tile sizes and second-level ratios of `band` from the options or,
+ * failing that, from the values `file_vals[0..nfile_vals)` of the tile sizes
+ * file (NULL when there is none). Both arrays must hold the defaults on
+ * entry; they are left as they are when no sizes are provided. */
+static void set_band_tile_sizes(Band *band, const int *file_vals,
+                                unsigned nfile_vals, int *tile_sizes,
+                                int *second_level_tile_size_ratios,
+                                PlutoOptions *options) {
+  unsigned num_tile_dims = band->width;
+  if (options->ft >= 0 && options->lt >= 0) {
+    num_tile_dims = options->lt - options->ft + 1;
+  }
+
+  const int *sizes = NULL;
+  unsigned nsizes = 0;
+  if (options->tile_sizes != NULL) {
+    sizes = options->tile_sizes;
+    nsizes = options->tile_sizes_len;
+  } else if (file_vals != NULL) {
+    sizes = file_vals;
+    nsizes = nfile_vals;
+  }
+
+  bool sizes_ok = false;
+  unsigned nconsumed = 0;
+  if (sizes != NULL) {
+    sizes_ok = assign_band_tile_sizes(sizes, nsizes, tile_sizes, num_tile_dims,
+                                      band->loop->stmts, band->loop->nstmts,
+                                      band->loop->depth, options, &nconsumed);
+  }
+
+  if (options->l2_tile_size_ratios != NULL) {
+    assign_band_l2_tile_size_ratios(
+        options->l2_tile_size_ratios, options->l2_tile_size_ratios_len,
+        second_level_tile_size_ratios, num_tile_dims, options);
+  } else if (sizes == file_vals && file_vals != NULL && sizes_ok) {
+    /* In the file, the ratios follow the first-level sizes. */
+    assign_band_l2_tile_size_ratios(
+        file_vals + nconsumed, nfile_vals - nconsumed,
+        second_level_tile_size_ratios, num_tile_dims, options);
+  }
 }
 
 /*
@@ -326,22 +427,30 @@ void pluto_tile_scattering_dims(PlutoProg *prog, Band **bands, unsigned nbands,
 
   Stmt **stmts = prog->stmts;
 
-  for (unsigned j = 0; j < prog->num_hyperplanes; j++) {
-    tile_sizes[j] = DEFAULT_FIRST_LEVEL_TILE_SIZE;
-    second_level_tile_size_ratios[j] = DEFAULT_SECOND_LEVEL_TILE_SIZE_RATIO;
-  }
-
   PlutoContext *context = prog->context;
   PlutoOptions *options = context->options;
 
+  /* Sizes given in the options take precedence over the tile sizes file. */
+  int *file_vals = NULL;
+  unsigned nfile_vals = 0;
+  if (!options->find_tile_sizes && options->tile_sizes == NULL &&
+      options->tile_sizes_file != NULL) {
+    read_ints_from_file(options->tile_sizes_file, &file_vals, &nfile_vals);
+  }
+
   for (unsigned b = 0; b < nbands; b++) {
+    /* Start every band from the defaults, so that sizes set for one band do
+     * not leak into the next. */
+    for (unsigned j = 0; j < prog->num_hyperplanes; j++) {
+      tile_sizes[j] = DEFAULT_FIRST_LEVEL_TILE_SIZE;
+      second_level_tile_size_ratios[j] = DEFAULT_SECOND_LEVEL_TILE_SIZE_RATIO;
+    }
+
     if (options->find_tile_sizes)
       find_tile_sizes(bands[b], prog, tile_sizes);
     else
-      read_tile_sizes(tile_sizes, second_level_tile_size_ratios,
-                      bands[b]->width, bands[b]->loop->stmts,
-                      bands[b]->loop->nstmts, bands[b]->loop->depth,
-                      prog->context);
+      set_band_tile_sizes(bands[b], file_vals, nfile_vals, tile_sizes,
+                          second_level_tile_size_ratios, options);
 
     if (tile_second_level) {
       pluto_tile_band(prog, bands[b], second_level_tile_size_ratios);
@@ -349,6 +458,7 @@ void pluto_tile_scattering_dims(PlutoProg *prog, Band **bands, unsigned nbands,
       pluto_tile_band(prog, bands[b], tile_sizes);
     }
   } /* all bands */
+  free(file_vals);
 
   /* Sink everything to the same depth */
   unsigned max = 0, curr;

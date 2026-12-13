@@ -181,6 +181,39 @@ void test6_diamond_tiling_with_scalar_dimension(PlutoContext *context) {
   run_test_and_cleanup(domains_str, deps_str, context, ctx);
 }
 
+// Tile sizes given through the options, with and without repeating the last
+// one for the dimensions that have none.
+// CHECK-LABEL: *** TEST CASE test_tile_sizes ***
+// CHECK: T(S1): (i0/8, i1/16, i0, i1)
+// CHECK: S_0[i0, i1] -> [o0, o1, i0, i1] : -7 + i0 <= 8o0 <= i0 and -15 + i1 <= 16o1 <= i1
+// CHECK: T(S1): (i0/4, i1/4, i0, i1)
+// CHECK: S_0[i0, i1] -> [o0, o1, i0, i1] : -3 + i0 <= 4o0 <= i0 and -3 + i1 <= 4o1 <= i1
+void test_tile_sizes(PlutoContext *context) {
+  printf("\n\n*** TEST CASE test_tile_sizes ***\n\n");
+
+  const char *domains_str =
+      "[N] -> { S_0[i0, i1] : 0 <= i0 < N and 0 <= i1 < N }";
+  const char *deps_str = "[N] -> { S_0[i0, i1] -> S_0[i0 + 1, i1] : 0 <= i0 < "
+                         "N - 1 and 0 <= i1 < N; S_0[i0, i1] -> S_0[i0, i1 + "
+                         "1] : 0 <= i0 < N and 0 <= i1 < N - 1 }";
+
+  // Ignore any tile.sizes file in the current directory.
+  pluto_options_set_tile_sizes_file(context->options, NULL);
+
+  const int sizes[] = {8, 16};
+  pluto_options_set_tile_sizes(context->options, sizes, 2);
+  run_test_and_cleanup(domains_str, deps_str, context, isl_ctx_alloc());
+
+  const int size[] = {4};
+  pluto_options_set_tile_sizes(context->options, size, 1);
+  context->options->tile_sizes_repeat_last = true;
+  run_test_and_cleanup(domains_str, deps_str, context, isl_ctx_alloc());
+
+  pluto_options_set_tile_sizes(context->options, NULL, 0);
+  pluto_options_set_tile_sizes_file(context->options, "tile.sizes");
+  context->options->tile_sizes_repeat_last = false;
+}
+
 // CHECK-LABEL: *** TEST CASE test_lib_pluto_schedule ***
 // CHECK: T(S1): (1, i0, i1, 0)
 // CHECK: T(S2): (0, i0, i2, i1)
@@ -238,6 +271,12 @@ int main() {
   test4(context);
   test5(context);
   test6_diamond_tiling_with_scalar_dimension(context);
+
+  options->parallel = 0;
+  options->diamondtile = 0;
+  test_tile_sizes(context);
+  options->parallel = 1;
+  options->diamondtile = 1;
 
   options->tile = 0;
   options->diamondtile = 0;

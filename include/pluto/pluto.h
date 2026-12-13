@@ -242,11 +242,46 @@ struct plutoOptions {
 
   /* fast linear independence check */
   int flic;
+
+  /* First-level tile sizes, outermost first: one per loop dimension of a
+   * band (scalar dimensions consume no value, as with the tile sizes file).
+   * The same sizes are applied to every band. When NULL, sizes are read from
+   * tile_sizes_file, and default ones are used otherwise. Owned by the
+   * options: set it with pluto_options_set_tile_sizes. */
+  int *tile_sizes;
+  unsigned tile_sizes_len;
+
+  /* Second-level/first-level tile size ratios, used with second_level_tile.
+   * Owned by the options: set it with pluto_options_set_l2_tile_size_ratios. */
+  int *l2_tile_size_ratios;
+  unsigned l2_tile_size_ratios_len;
+
+  /* File to read tile sizes from when tile_sizes is NULL ("tile.sizes" by
+   * default). NULL disables reading a file. Owned by the options: set it with
+   * pluto_options_set_tile_sizes_file. */
+  char *tile_sizes_file;
+
+  /* When fewer tile sizes (or second-level ratios) than band dimensions are
+   * provided, repeat the last provided value for the remaining dimensions
+   * instead of using the default. */
+  bool tile_sizes_repeat_last;
 };
 typedef struct plutoOptions PlutoOptions;
 
 PlutoOptions *pluto_options_alloc();
 void pluto_options_free(PlutoOptions *);
+
+/* Set the first-level tile sizes; `sizes` is copied. A NULL `sizes` or a zero
+ * `n` clears them. */
+void pluto_options_set_tile_sizes(PlutoOptions *options, const int *sizes,
+                                  unsigned n);
+/* Set the second-level/first-level tile size ratios; `ratios` is copied. A
+ * NULL `ratios` or a zero `n` clears them. */
+void pluto_options_set_l2_tile_size_ratios(PlutoOptions *options,
+                                           const int *ratios, unsigned n);
+/* Set the file tile sizes are read from; `path` is copied. NULL disables
+ * reading a file. */
+void pluto_options_set_tile_sizes_file(PlutoOptions *options, const char *path);
 
 typedef struct plutoContext {
   PlutoOptions *options;
