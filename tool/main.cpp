@@ -11,7 +11,9 @@
  * Top-level file for 'pluto' executable.
  */
 #include <assert.h>
+#include <errno.h>
 #include <getopt.h>
+#include <limits.h>
 #include <libgen.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -91,6 +93,16 @@ void usage_message(void) {
                   "(typically for L2 cache) [disabled by default] \n");
   fprintf(stdout, "       --determine-tile-size    Choose tile sizes using a "
                   "tile size selection model\n");
+  fprintf(stdout, "       --tile-sizes=<s1,s2,...>  First-level tile sizes, "
+                  "one per loop of a band, outermost first (takes precedence "
+                  "over the tile sizes file)\n");
+  fprintf(stdout, "       --l2-tile-ratios=<r1,r2,...>  Second-level/first-"
+                  "level tile size ratios (with --second-level-tile)\n");
+  fprintf(stdout, "       --tile-sizes-file=<file>  File to read tile sizes "
+                  "from [tile.sizes by default]\n");
+  fprintf(stdout, "       --tile-sizes-repeat-last  When fewer tile sizes or "
+                  "ratios than loops are given, repeat the last one instead "
+                  "of using the default\n");
   fprintf(stdout,
           "       --cache-size=<value>    Cache size per core in "
           "bytes for first level of tiling. Default 1MB (L2 cache size))\n");
@@ -171,6 +183,47 @@ void usage_message(void) {
                   "<pluto-development@googlegroups.com>\n\n");
 }
 
+/* Codes for the long options that have no short equivalent. */
+enum {
+  kOptTileSizes = 256,
+  kOptL2TileRatios,
+  kOptTileSizesFile,
+  kOptTileSizesRepeatLast,
+};
+
+/* Parses a comma-separated list of positive integers such as "8,128,8" into
+ * `*vals`, newly allocated, with `*nvals` elements. Returns false, allocating
+ * nothing, if the list is empty or has an item that is not a positive
+ * integer. */
+static bool parse_int_list(const char *str, int **vals, unsigned *nvals) {
+  unsigned capacity = 1;
+  for (const char *c = str; *c; c++)
+    if (*c == ',')
+      capacity++;
+
+  int *list = (int *)malloc(capacity * sizeof(int));
+  unsigned n = 0;
+  const char *item = str;
+  while (true) {
+    char *end;
+    errno = 0;
+    long val = strtol(item, &end, 10);
+    if (end == item || errno != 0 || val < 1 || val > INT_MAX ||
+        (*end != ',' && *end != '\0')) {
+      free(list);
+      return false;
+    }
+    list[n++] = (int)val;
+    if (*end == '\0')
+      break;
+    item = end + 1;
+  }
+
+  *vals = list;
+  *nvals = n;
+  return true;
+}
+
 static double rtclock() {
   struct timeval Tp;
   int stat = gettimeofday(&Tp, NULL);
@@ -239,6 +292,10 @@ int main(int argc, char *argv[]) {
     {"second-level-tile", no_argument, &options->second_level_tile, 1},
     {"determine-tile-size", no_argument, (int *)&options->find_tile_sizes,
      true},
+    {"tile-sizes", required_argument, 0, kOptTileSizes},
+    {"l2-tile-ratios", required_argument, 0, kOptL2TileRatios},
+    {"tile-sizes-file", required_argument, 0, kOptTileSizesFile},
+    {"tile-sizes-repeat-last", no_argument, 0, kOptTileSizesRepeatLast},
     {"data-element-size", required_argument, 0, 'D'},
     {"cache-size", required_argument, 0, 'S'},
     {"version", no_argument, 0, 'v'},
@@ -353,6 +410,30 @@ int main(int argc, char *argv[]) {
     case 'u':
       options->ufactor = atoi(optarg);
       break;
+    case kOptTileSizes:
+    case kOptL2TileRatios: {
+      int *vals;
+      unsigned nvals;
+      if (!parse_int_list(optarg, &vals, &nvals)) {
+        printf("ERROR: --%s expects a comma-separated list of positive "
+               "integers, got '%s'\n",
+               option == kOptTileSizes ? "tile-sizes" : "l2-tile-ratios",
+               optarg);
+        return 2;
+      }
+      if (option == kOptTileSizes)
+        pluto_options_set_tile_sizes(options, vals, nvals);
+      else
+        pluto_options_set_l2_tile_size_ratios(options, vals, nvals);
+      free(vals);
+      break;
+    }
+    case kOptTileSizesFile:
+      pluto_options_set_tile_sizes_file(options, optarg);
+      break;
+    case kOptTileSizesRepeatLast:
+      options->tile_sizes_repeat_last = true;
+      break;
     case 'v':
       printf(
           "PLUTO version %s - An automatic parallelizer and locality optimizer\n\
@@ -407,6 +488,16 @@ warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n"
     pluto_options_free(options);
     usage_message();
     return 1;
+  }
+
+  if (options->find_tile_sizes && options->tile_sizes != NULL) {
+    printf("[pluto] WARNING: --tile-sizes is ignored with "
+           "--determine-tile-size\n");
+  }
+
+  if (options->l2_tile_size_ratios != NULL && !options->second_level_tile) {
+    printf("[pluto] WARNING: --l2-tile-ratios has no effect without "
+           "--second-level-tile\n");
   }
 
   if (options->lastwriter && nolastwriter) {

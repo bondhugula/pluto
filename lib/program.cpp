@@ -929,6 +929,13 @@ PlutoOptions *pluto_options_alloc() {
 
   options->out_file = NULL;
 
+  options->tile_sizes = NULL;
+  options->tile_sizes_len = 0;
+  options->l2_tile_size_ratios = NULL;
+  options->l2_tile_size_ratios_len = 0;
+  options->tile_sizes_file = strdup("tile.sizes");
+  options->tile_sizes_repeat_last = false;
+
   options->time = 1;
 
   return options;
@@ -988,7 +995,41 @@ void pluto_options_free(PlutoOptions *options) {
   if (options->out_file != NULL) {
     free(options->out_file);
   }
+  free(options->tile_sizes);
+  free(options->l2_tile_size_ratios);
+  free(options->tile_sizes_file);
   free(options);
+}
+
+/* Replace `*dst`/`*dst_n` with a copy of `src[0..n)`; clear them if `src` is
+ * NULL or `n` is zero. */
+static void set_int_array(int **dst, unsigned *dst_n, const int *src,
+                          unsigned n) {
+  free(*dst);
+  *dst = NULL;
+  *dst_n = 0;
+  if (src == NULL || n == 0)
+    return;
+  *dst = (int *)malloc(n * sizeof(int));
+  memcpy(*dst, src, n * sizeof(int));
+  *dst_n = n;
+}
+
+void pluto_options_set_tile_sizes(PlutoOptions *options, const int *sizes,
+                                  unsigned n) {
+  set_int_array(&options->tile_sizes, &options->tile_sizes_len, sizes, n);
+}
+
+void pluto_options_set_l2_tile_size_ratios(PlutoOptions *options,
+                                           const int *ratios, unsigned n) {
+  set_int_array(&options->l2_tile_size_ratios,
+                &options->l2_tile_size_ratios_len, ratios, n);
+}
+
+void pluto_options_set_tile_sizes_file(PlutoOptions *options,
+                                       const char *path) {
+  free(options->tile_sizes_file);
+  options->tile_sizes_file = path ? strdup(path) : NULL;
 }
 
 /* pos: position of domain iterator

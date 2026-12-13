@@ -178,9 +178,9 @@ constraints, it may be possible to work around them.
   depending on command-line options provided), use `--debug` on the command
   line.
 
-- Tile sizes can be specified in a file `tile.sizes`, otherwise, default sizes
-will be set. See further below for details/instructions on how to specify/force
-custom sizes.
+- Tile sizes can be specified on the command line (`--tile-sizes`) or in a file
+`tile.sizes`, otherwise, default sizes will be set. See further below for
+details/instructions on how to specify/force custom sizes.
 
 To run a good number of experiments on a code, it is best to use the setup
 created for example codes in the `examples/` directory.  If you do not have
@@ -279,6 +279,38 @@ loop types (loop, loop, loop, loop, loop, loop, loop, loop)
 
 The tile sizes specified correspond to t, t+i, t+j, and t+k. Notice the
 multi-dimensional affine transformation function before tiling and after tiling.
+
+## Specifying custom tile sizes on the command line
+
+Tile sizes can also be given on the command line, which takes precedence over
+the `tile.sizes` file. The example above is equivalent to:
+
+```shell
+polycc --tile --second-level-tile --tile-sizes=8,128,8 --l2-tile-ratios=16,2,16 ...
+```
+
+- `--tile-sizes=<s1,s2,...>`: first-level tile sizes, one per loop of a band,
+  outermost first. The same sizes are applied to every band.
+- `--l2-tile-ratios=<r1,r2,...>`: second-level:first-level tile size ratios,
+  used with `--second-level-tile`.
+- `--tile-sizes-file=<file>`: read tile sizes from `<file>` instead of
+  `tile.sizes`.
+- `--tile-sizes-repeat-last`: when fewer sizes (or ratios) than loops are
+  given, repeat the last one for the remaining loops. By default, the remaining
+  loops get the default tile size (32), and the ratios all fall back to the
+  default (8).
+
+The same settings are available to libpluto users through `PlutoOptions`:
+
+```c
+const int sizes[] = {8, 128, 8};
+pluto_options_set_tile_sizes(options, sizes, 3);
+const int ratios[] = {16, 2, 16};
+pluto_options_set_l2_tile_size_ratios(options, ratios, 3);
+/* Do not read tile.sizes from the current directory. */
+pluto_options_set_tile_sizes_file(options, NULL);
+options->tile_sizes_repeat_last = false;
+```
 
 
 ### Setting good tile sizes
