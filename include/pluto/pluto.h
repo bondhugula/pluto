@@ -132,7 +132,7 @@ struct plutoOptions {
 
   /// Automatically find tile sizes for each permutable band using a tile size
   /// selection model.
-  bool find_tile_sizes;
+  int find_tile_sizes;
 
   /// Cache size in bytes.
   uint64_t cache_size;
