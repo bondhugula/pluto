@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 ssh stdsun "rm -rf ~/WWW/pluto/examples; mkdir ~/WWW/pluto/examples"
 

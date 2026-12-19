@@ -594,6 +594,8 @@ warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n"
       }
 
       clan_options_p clanOptions = clan_options_malloc();
+      /* Reject non-affine array subscripts, which Clan accepts by default. */
+      clanOptions->affine_only = 1;
 
       if (options->readscop) {
         osl_interface_p registry = osl_interface_get_default_registry();
