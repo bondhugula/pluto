@@ -30,12 +30,16 @@ static osl_scop_p read_scop(const char *path) {
   return scop;
 }
 
-/// Print the iterators of the loops in `loops' marked with `directive'.
+/// Print the iterators of the loops in `loops' marked with `directive', each
+/// followed by its private variables, if any.
 static void print_loops(const char *what, osl_loop_p loops, int directive) {
   printf("%s:", what);
   for (osl_loop_p loop = loops; loop; loop = loop->next) {
-    if (loop->directive & directive)
-      printf(" %s", loop->iter);
+    if (!(loop->directive & directive))
+      continue;
+    printf(" %s", loop->iter);
+    if (loop->private_vars)
+      printf(" private(%s)", loop->private_vars);
   }
   printf("\n");
 }
@@ -46,7 +50,7 @@ static void print_loops(const char *what, osl_loop_p loops, int directive) {
 // CHECK: T(S1): (vi_1, vi_0, 0)
 // CHECK: T(S2): (vi_0, vi_0, 1)
 // CHECK: pluto_schedule_osl: scop updated
-// CHECK: parallel loops: t1
+// CHECK: parallel loops: t1 private(lbv, ubv,t2,t3,t4,t5){{$}}
 static void test_schedule_osl(const char *path, PlutoContext *context) {
   printf("\n\n*** TEST CASE test_schedule_osl ***\n\n");
 
@@ -70,7 +74,7 @@ static void test_schedule_osl(const char *path, PlutoContext *context) {
 // CHECK: T(S1): (vi_1, vi_0, 0)
 // CHECK: T(S2): (vi_0, vi_0, 1)
 // CHECK: vector loops: t4
-// CHECK: parallel loops: t1
+// CHECK: parallel loops: t1 private(lbv, ubv,t2,t3,t4,t5){{$}}
 // CHECK: scattering dims of S1: 5
 static void test_osl_prog_api(const char *path, PlutoContext *context) {
   printf("\n\n*** TEST CASE test_osl_prog_api ***\n\n");
