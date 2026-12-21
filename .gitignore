@@ -126,3 +126,8 @@ getversion.sh
 missing
 test_libpluto
 pluto-*.tar.gz
+
+# nix & env
+.envrc
+shell.nix
+.direnv/

@@ -53,8 +53,8 @@ void pluto_matrix_interchange_rows(PlutoMatrix *mat, unsigned r1, unsigned r2);
 void pluto_matrix_negate_row(PlutoMatrix *mat, unsigned pos);
 void pluto_matrix_add(PlutoMatrix *mat1, const PlutoMatrix *mat2);
 
-int64_t lcm(int64_t a, int64_t b);
-int64_t gcd(int64_t a, int64_t b);
+int64_t pluto_lcm(int64_t a, int64_t b);
+int64_t pluto_gcd(int64_t a, int64_t b);
 
 void pluto_affine_function_print(FILE *fp, int64_t *func, unsigned ndims,
                                  const char **vars);

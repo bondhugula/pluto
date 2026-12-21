@@ -19,8 +19,8 @@
 #include "constraints.h"
 #include "isl_support.h"
 #include "math_support.h"
-#include "pluto.h"
 #include "pluto/pluto.h"
+#include "pluto_internal.h"
 
 #include "isl/aff.h"
 #include "isl/ctx.h"

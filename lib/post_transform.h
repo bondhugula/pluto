@@ -32,6 +32,7 @@ Band **fuse_per_stmt_bands(Band **per_stmt_bands, unsigned nbands,
 Ploop *get_best_vectorizable_loop(Ploop **loops, unsigned nloops,
                                   PlutoProg *prog);
 unsigned get_dimensional_reuse(Ploop *loop);
+
 #if defined(__cplusplus)
 }
 #endif

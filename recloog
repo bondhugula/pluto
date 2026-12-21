@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 #
 # A handy script to try a customized .cloog file. The pluto system does not use
 # this script. Only meant for power users!
