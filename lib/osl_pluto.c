@@ -1786,7 +1786,7 @@ osl_loop_p pluto_get_parallel_loop_list(const PlutoProg *prog,
     char *private_vars = (char *)malloc(128);
     private_vars[0] = '\0';
     if (vloopsfound)
-      strcpy(private_vars, "lbv, ubv");
+      strcpy(private_vars, "lbv, ubv,");
     unsigned depth = ploops[i]->depth + 1;
     for (depth++; depth <= max_depth; depth++) {
       sprintf(private_vars + strlen(private_vars), "t%d,", depth);
