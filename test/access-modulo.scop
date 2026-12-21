@@ -1,0 +1,77 @@
+# Local dimensions in accesses. A[i % 4] and A[i % 4 + 4] never overlap: there is
+# an output dependence on A, but no flow or anti dependence.
+# CHECK: Number of deps: 1
+
+<OpenScop>
+
+# Language
+C
+
+# Context
+CONTEXT
+0 3 0 0 0 1
+
+# Parameters are provided
+1
+<strings>
+N
+</strings>
+
+# Number of statements
+1
+
+# =============================================== Statement 1
+# Number of relations describing the statement:
+4
+
+DOMAIN
+2 4 1 0 0 1
+# e/i| i | N | 1
+      1    1    0    0    ## i >= 0
+      1   -1    1   -1    ## -i+N-1 >= 0
+
+SCATTERING
+3 7 3 1 0 1
+# e/i|c1 c2 c3 | i | N | 1
+      0   -1    0    0    0    0    0    ## c1 == 0
+      0    0   -1    0    1    0    0    ## c2 == i
+      0    0    0   -1    0    0    0    ## c3 == 0
+
+WRITE
+4 7 2 1 1 1
+# e/i|Arr [1] | i | l1 | N | 1
+      0   -1    0    0    0    0    2    ## Arr == A
+      0    0   -1    1   -4    0    0    ## [1] == i-4*l1
+      1    0    1    0    0    0    0    ## [1] >= 0
+      1    0   -1    0    0    0    3    ## -[1]+3 >= 0
+
+READ
+4 7 2 1 1 1
+# e/i|Arr [1] | i | l1 | N | 1
+      0   -1    0    0    0    0    2    ## Arr == A
+      0    0   -1    1   -4    0    4    ## [1] == i-4*l1+4
+      1    0    1    0    0    0   -4    ## [1]-4 >= 0
+      1    0   -1    0    0    0    7    ## -[1]+7 >= 0
+
+# Number of Statement Extensions
+1
+<body>
+# Number of original iterators
+1
+# List of original iterators
+i
+# Statement body expression
+A[i % 4] = A[i % 4 + 4];
+</body>
+
+# =============================================== Extensions
+<arrays>
+# Number of arrays
+3
+# Mapping array-identifiers/array-names
+1 i
+2 A
+3 N
+</arrays>
+
+</OpenScop>

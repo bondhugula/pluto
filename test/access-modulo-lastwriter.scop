@@ -1,0 +1,151 @@
+# With --lastwriter, the write to A[i % 4] must not hide the flow dependence from
+# the first statement to the last one, both of which access A[i % 4 + 4].
+# CHECK: Number of deps: 3
+# CHECK: T(S1): (0, i)
+# CHECK: T(S2): (0, i)
+# CHECK: T(S3): (1, i)
+
+<OpenScop>
+
+# Language
+C
+
+# Context
+CONTEXT
+0 3 0 0 0 1
+
+# Parameters are provided
+1
+<strings>
+N
+</strings>
+
+# Number of statements
+3
+
+# =============================================== Statement 1
+# Number of relations describing the statement:
+3
+
+DOMAIN
+2 4 1 0 0 1
+# e/i| i | N | 1
+      1    1    0    0    ## i >= 0
+      1   -1    1   -1    ## -i+N-1 >= 0
+
+SCATTERING
+3 7 3 1 0 1
+# e/i|c1 c2 c3 | i | N | 1
+      0   -1    0    0    0    0    0    ## c1 == 0
+      0    0   -1    0    1    0    0    ## c2 == i
+      0    0    0   -1    0    0    0    ## c3 == 0
+
+WRITE
+4 7 2 1 1 1
+# e/i|Arr [1] | i | l1 | N | 1
+      0   -1    0    0    0    0    2    ## Arr == A
+      0    0   -1    1   -4    0    4    ## [1] == i-4*l1+4
+      1    0    1    0    0    0   -4    ## [1]-4 >= 0
+      1    0   -1    0    0    0    7    ## -[1]+7 >= 0
+
+# Number of Statement Extensions
+1
+<body>
+# Number of original iterators
+1
+# List of original iterators
+i
+# Statement body expression
+A[i % 4 + 4] = 1;
+</body>
+
+# =============================================== Statement 2
+# Number of relations describing the statement:
+3
+
+DOMAIN
+2 4 1 0 0 1
+# e/i| i | N | 1
+      1    1    0    0    ## i >= 0
+      1   -1    1   -1    ## -i+N-1 >= 0
+
+SCATTERING
+3 7 3 1 0 1
+# e/i|c1 c2 c3 | i | N | 1
+      0   -1    0    0    0    0    1    ## c1 == 1
+      0    0   -1    0    1    0    0    ## c2 == i
+      0    0    0   -1    0    0    0    ## c3 == 0
+
+WRITE
+4 7 2 1 1 1
+# e/i|Arr [1] | i | l1 | N | 1
+      0   -1    0    0    0    0    2    ## Arr == A
+      0    0   -1    1   -4    0    0    ## [1] == i-4*l1
+      1    0    1    0    0    0    0    ## [1] >= 0
+      1    0   -1    0    0    0    3    ## -[1]+3 >= 0
+
+# Number of Statement Extensions
+1
+<body>
+# Number of original iterators
+1
+# List of original iterators
+i
+# Statement body expression
+A[i % 4] = 2;
+</body>
+
+# =============================================== Statement 3
+# Number of relations describing the statement:
+4
+
+DOMAIN
+2 4 1 0 0 1
+# e/i| i | N | 1
+      1    1    0    0    ## i >= 0
+      1   -1    1   -1    ## -i+N-1 >= 0
+
+SCATTERING
+3 7 3 1 0 1
+# e/i|c1 c2 c3 | i | N | 1
+      0   -1    0    0    0    0    2    ## c1 == 2
+      0    0   -1    0    1    0    0    ## c2 == i
+      0    0    0   -1    0    0    0    ## c3 == 0
+
+WRITE
+2 6 2 1 0 1
+# e/i|Arr [1] | i | N | 1
+      0   -1    0    0    0    3    ## Arr == B
+      0    0   -1    1    0    0    ## [1] == i
+
+READ
+4 7 2 1 1 1
+# e/i|Arr [1] | i | l1 | N | 1
+      0   -1    0    0    0    0    2    ## Arr == A
+      0    0   -1    1   -4    0    4    ## [1] == i-4*l1+4
+      1    0    1    0    0    0   -4    ## [1]-4 >= 0
+      1    0   -1    0    0    0    7    ## -[1]+7 >= 0
+
+# Number of Statement Extensions
+1
+<body>
+# Number of original iterators
+1
+# List of original iterators
+i
+# Statement body expression
+B[i] = A[i % 4 + 4];
+</body>
+
+# =============================================== Extensions
+<arrays>
+# Number of arrays
+4
+# Mapping array-identifiers/array-names
+1 i
+2 A
+3 B
+4 N
+</arrays>
+
+</OpenScop>
