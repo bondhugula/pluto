@@ -471,7 +471,8 @@ static osl_relation_p pluto_constraints_to_osl_domain(PlutoConstraints *cst,
 
 /*
  * In an [eq -I A c] relation, rows can be ordered any way.
- * Returns the index for the row for the nth output dimension.
+ * Returns the index of the equality row defining the nth output dimension.
+ * Inequalities are ignored: they only bound an output dimension.
  */
 static int osl_relation_get_row_id_for_nth_dimension(osl_relation_p relation,
                                                      int ndim) {
@@ -488,7 +489,8 @@ static int osl_relation_get_row_id_for_nth_dimension(osl_relation_p relation,
 
   nb_ndims_found = 0;
   for (int i = 0; i < relation->nb_rows; i++) {
-    if (!osl_int_zero(relation->precision, relation->m[i][ndim])) {
+    if (osl_int_zero(relation->precision, relation->m[i][0]) &&
+        !osl_int_zero(relation->precision, relation->m[i][ndim])) {
       nb_ndims_found++;
       row_id = i;
     }
@@ -503,6 +505,18 @@ static int osl_relation_get_row_id_for_nth_dimension(osl_relation_p relation,
   }
 
   return row_id;
+}
+
+/* Does the given row of the relation involve a local dimension? */
+static bool osl_relation_row_has_local_dim(osl_relation_p relation, int row) {
+  /* Columns: [e/i | output dims | input dims | local dims | params | 1]. */
+  int first_local = 1 + relation->nb_output_dims + relation->nb_input_dims;
+  for (int j = 0; j < relation->nb_local_dims; j++) {
+    if (!osl_int_zero(relation->precision, relation->m[row][first_local + j])) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /*
@@ -541,39 +555,41 @@ static PlutoMatrix *osl_scattering_to_pluto_trans(osl_relation_p smat,
  * Converts a [eq -I A c] osl access relation to [A c] pluto matrix
  * Note: a[c] and a, having two and one output dimensions respectively
  * in osl, are converted to a one-dimensional pluto matrix.
+ *
+ * A pluto matrix can't represent local dimensions (e.g., those of a[i % 4]).
+ * Subscripts using them are set to zero, as is done for accesses extracted from
+ * isl. This is fine since the matrix is only used to model reuse; dependences
+ * are computed from the osl relation itself.
  */
 static PlutoMatrix *osl_access_relation_to_pluto_matrix(osl_relation_p smat,
                                                         PlutoContext *context) {
-  int i, j;
-
-  PlutoMatrix *mat;
-
   if (smat == NULL)
     return NULL;
 
-  if (smat->nb_local_dims) {
-    fprintf(stderr, "Cannot handle Local Dimensions in a relation.\n");
-    exit(1);
+  /* Scalars only have the array id as output dimension. */
+  bool is_scalar = smat->nb_output_dims == 1;
+  int nrows = is_scalar ? 1 : smat->nb_output_dims - 1; // skip id line
+  int ncols = smat->nb_input_dims + smat->nb_parameters + 1;
+  PlutoMatrix *mat = pluto_matrix_alloc(nrows, ncols, context);
+
+  if (is_scalar) {
+    pluto_matrix_zero_row(mat, 0);
+    return mat;
   }
 
-  int nrows =
-      smat->nb_rows == 1 ? smat->nb_rows : smat->nb_rows - 1; // skp id line
-  int ncols = smat->nb_columns - smat->nb_output_dims - 1;    //-1: skip 1st col
-  mat = pluto_matrix_alloc(nrows, ncols, context);
-
-  // Special case for scalars.
-  if (smat->nb_rows == 1) {
-    for (j = smat->nb_output_dims + 1; j < smat->nb_columns; j++) {
-      mat->val[0][j - (smat->nb_output_dims + 1)] = 0;
+  int first_input = 1 + smat->nb_output_dims;
+  for (int i = 0; i < nrows; i++) {
+    int row = osl_relation_get_row_id_for_nth_dimension(smat, i + 2);
+    if (osl_relation_row_has_local_dim(smat, row)) {
+      pluto_matrix_zero_row(mat, i);
+      continue;
     }
-  } else {
-    // fill in the rest of the information
-    for (i = 1; i < smat->nb_rows; i++) {
-      int row = osl_relation_get_row_id_for_nth_dimension(smat, i + 1);
-      for (j = smat->nb_output_dims + 1; j < smat->nb_columns; j++) {
-        mat->val[i - 1][j - (smat->nb_output_dims + 1)] =
-            osl_int_get_si(smat->precision, smat->m[row][j]);
-      }
+    for (int j = 0; j < ncols; j++) {
+      /* Parameters and the constant come after the local dimensions. */
+      int col = first_input + j;
+      if (j >= smat->nb_input_dims)
+        col += smat->nb_local_dims;
+      mat->val[i][j] = osl_int_get_si(smat->precision, smat->m[row][col]);
     }
   }
 
@@ -951,39 +967,52 @@ osl_scattering_to_isl_map(osl_relation_p scattering,
   return isl_map_from_basic_map(bmap);
 }
 
-/* Convert an m x (1 + m + n + 1) osl_relation_p [d -I A c]
- * to an m x (m + n + 1) isl_mat [-I A c].
+/* Extract the constraints of an access relation [e/i -I A L P c] as isl
+ * matrices with columns [-I A L P c], where L are the local dimensions. The
+ * array id is dropped, both as a row and as an output dimension. A scalar is
+ * treated as a one-dimensional array accessed at zero.
  */
-static __isl_give isl_mat *
-extract_equalities_osl_access(isl_ctx *ctx, osl_relation_p relation) {
-  int i, j;
-  int n_col, n_row;
-  isl_mat *eq;
-
-  n_row = relation->nb_rows == 1 ? 1 : relation->nb_rows - 1;
-  n_col = relation->nb_columns - (relation->nb_rows == 1 ? 1 : 2);
-
-  eq = isl_mat_alloc(ctx, n_row, n_col);
-
-  if (relation->nb_rows == 1) {
-    isl_val *v = isl_val_negone(ctx);
-    eq = isl_mat_set_element_val(eq, 0, 0, v);
-    for (j = 1; j < n_col; ++j) {
-      v = isl_val_zero(ctx);
-      eq = isl_mat_set_element_val(eq, 0, j, v);
-    }
-  } else {
-    for (i = 1; i < relation->nb_rows; ++i) {
-      for (j = 2; j < relation->nb_columns; ++j) {
-        int row = osl_relation_get_row_id_for_nth_dimension(relation, i + 1);
-        int t = osl_int_get_si(relation->precision, relation->m[row][j]);
-        isl_val *v = isl_val_int_from_si(ctx, t);
-        eq = isl_mat_set_element_val(eq, i - 1, j - 2, v);
-      }
-    }
+static void extract_constraints_osl_access(isl_ctx *ctx,
+                                           osl_relation_p relation,
+                                           __isl_give isl_mat **eq,
+                                           __isl_give isl_mat **ineq) {
+  if (relation->nb_output_dims == 1) {
+    int n_col = relation->nb_columns - 1;
+    *ineq = isl_mat_alloc(ctx, 0, n_col);
+    *eq = isl_mat_alloc(ctx, 1, n_col);
+    *eq = isl_mat_set_element_si(*eq, 0, 0, -1);
+    for (int j = 1; j < n_col; ++j)
+      *eq = isl_mat_set_element_si(*eq, 0, j, 0);
+    return;
   }
 
-  return eq;
+  int n_eq = 0, n_ineq = 0;
+  for (int i = 0; i < relation->nb_rows; ++i) {
+    /* Skip the row defining the array id. */
+    if (!osl_int_zero(relation->precision, relation->m[i][1]))
+      continue;
+    if (osl_int_zero(relation->precision, relation->m[i][0]))
+      n_eq++;
+    else
+      n_ineq++;
+  }
+
+  int n_col = relation->nb_columns - 2;
+  *eq = isl_mat_alloc(ctx, n_eq, n_col);
+  *ineq = isl_mat_alloc(ctx, n_ineq, n_col);
+
+  n_eq = n_ineq = 0;
+  for (int i = 0; i < relation->nb_rows; ++i) {
+    if (!osl_int_zero(relation->precision, relation->m[i][1]))
+      continue;
+    bool is_eq = osl_int_zero(relation->precision, relation->m[i][0]);
+    isl_mat **mat = is_eq ? eq : ineq;
+    int row = is_eq ? n_eq++ : n_ineq++;
+    for (int j = 0; j < n_col; ++j) {
+      int t = osl_int_get_si(relation->precision, relation->m[i][j + 2]);
+      *mat = isl_mat_set_element_si(*mat, row, j, t);
+    }
+  }
 }
 
 /*
@@ -993,15 +1022,14 @@ extract_equalities_osl_access(isl_ctx *ctx, osl_relation_p relation) {
 static __isl_give isl_map *
 osl_basic_access_to_isl_union_map(osl_relation_p access,
                                   __isl_take isl_set *dom, char **arrays) {
-  int len, n_col;
+  int len;
   isl_ctx *ctx;
   isl_space *dim;
   isl_mat *eq, *ineq;
 
   ctx = isl_set_get_ctx(dom);
 
-  n_col = access->nb_columns - (access->nb_rows == 1 ? 1 : 2);
-  len = access->nb_rows == 1 ? 1 : access->nb_rows - 1;
+  len = access->nb_output_dims == 1 ? 1 : access->nb_output_dims - 1;
 
   isl_basic_map *bmap;
   isl_map *map;
@@ -1012,8 +1040,7 @@ osl_basic_access_to_isl_union_map(osl_relation_p access,
   dim = isl_space_add_dims(dim, isl_dim_out, len);
   dim = isl_space_set_tuple_name(dim, isl_dim_out, arrays[arr]);
 
-  ineq = isl_mat_alloc(ctx, 0, n_col);
-  eq = extract_equalities_osl_access(ctx, access);
+  extract_constraints_osl_access(ctx, access, &eq, &ineq);
 
   bmap = isl_basic_map_from_constraint_matrices(dim, eq, ineq, isl_dim_out,
                                                 isl_dim_in, isl_dim_div,
@@ -1038,7 +1065,7 @@ osl_basic_access_to_isl_union_map(osl_relation_p access,
 static __isl_give isl_union_map *
 osl_access_list_to_isl_union_map(osl_relation_list_p list,
                                  __isl_take isl_set *dom, char **arrays) {
-  int len, n_col;
+  int len;
   isl_ctx *ctx;
   isl_space *space;
   isl_mat *eq, *ineq;
@@ -1053,8 +1080,7 @@ osl_access_list_to_isl_union_map(osl_relation_list_p list,
 
   for (; list; list = list->next) {
 
-    n_col = list->elt->nb_columns - (list->elt->nb_rows == 1 ? 1 : 2);
-    len = list->elt->nb_rows == 1 ? 1 : list->elt->nb_rows - 1;
+    len = list->elt->nb_output_dims == 1 ? 1 : list->elt->nb_output_dims - 1;
 
     isl_basic_map *bmap;
     isl_map *map;
@@ -1065,8 +1091,7 @@ osl_access_list_to_isl_union_map(osl_relation_list_p list,
     space = isl_space_add_dims(space, isl_dim_out, len);
     space = isl_space_set_tuple_name(space, isl_dim_out, arrays[arr]);
 
-    ineq = isl_mat_alloc(ctx, 0, n_col);
-    eq = extract_equalities_osl_access(ctx, list->elt);
+    extract_constraints_osl_access(ctx, list->elt, &eq, &ineq);
 
     bmap = isl_basic_map_from_constraint_matrices(space, eq, ineq, isl_dim_out,
                                                   isl_dim_in, isl_dim_div,
@@ -1619,6 +1644,17 @@ static Dep **deps_read(osl_dependence_p candlDeps, PlutoProg *prog) {
   return deps;
 }
 
+/* Does any access in the scop use local dimensions? */
+static bool osl_scop_has_access_local_dims(osl_scop_p scop) {
+  for (osl_statement_p stmt = scop->statement; stmt; stmt = stmt->next) {
+    for (osl_relation_list_p acc = stmt->access; acc; acc = acc->next) {
+      if (acc->elt->nb_local_dims)
+        return true;
+    }
+  }
+  return false;
+}
+
 /// Extract necessary information from clan_scop to create PlutoProg - a
 /// representation of the program sufficient to be used throughout Pluto.
 /// PlutoProg also includes dependences; so candl is run here.
@@ -1690,6 +1726,11 @@ PlutoProg *osl_scop_to_pluto_prog(osl_scop_p scop, PlutoContext *context) {
     compute_deps_osl(scop, prog, options);
   } else {
     /*  Using Candl */
+    if (osl_scop_has_access_local_dims(scop)) {
+      fprintf(stderr, "Local dimensions in accesses are not supported with "
+                      "--candldep; use --isldep.\n");
+      exit(1);
+    }
     candl_options_p candlOptions = candl_options_malloc();
     if (options->rar) {
       candlOptions->rar = 1;

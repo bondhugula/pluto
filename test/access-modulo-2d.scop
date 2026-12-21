@@ -1,0 +1,86 @@
+# Only the second subscript of A[j][i % 4] uses a local dimension: i has temporal
+# reuse and has to stay innermost.
+# CHECK: Number of deps: 3
+# CHECK: T(S1): (j/32, i/32, j, i)
+# CHECK-NOT: T(S1): (j/32, i/32, i, j)
+
+<OpenScop>
+
+# Language
+C
+
+# Context
+CONTEXT
+0 3 0 0 0 1
+
+# Parameters are provided
+1
+<strings>
+N
+</strings>
+
+# Number of statements
+1
+
+# =============================================== Statement 1
+# Number of relations describing the statement:
+4
+
+DOMAIN
+4 5 2 0 0 1
+# e/i| i j | N | 1
+      1    1    0    0    0    ## i >= 0
+      1   -1    0    1   -1    ## -i+N-1 >= 0
+      1    0    1    0    0    ## j >= 0
+      1    0   -1    1   -1    ## -j+N-1 >= 0
+
+SCATTERING
+5 10 5 2 0 1
+# e/i|c1 c2 c3 c4 c5 | i j | N | 1
+      0   -1    0    0    0    0    0    0    0    0    ## c1 == 0
+      0    0   -1    0    0    0    1    0    0    0    ## c2 == i
+      0    0    0   -1    0    0    0    0    0    0    ## c3 == 0
+      0    0    0    0   -1    0    0    1    0    0    ## c4 == j
+      0    0    0    0    0   -1    0    0    0    0    ## c5 == 0
+
+WRITE
+5 9 3 2 1 1
+# e/i|Arr [1] [2] | i j | l1 | N | 1
+      0   -1    0    0    0    0    0    0    3    ## Arr == A
+      0    0    0   -1    1    0   -4    0    0    ## [2] == i-4*l1
+      1    0    0    1    0    0    0    0    0    ## [2] >= 0
+      1    0    0   -1    0    0    0    0    3    ## -[2]+3 >= 0
+      0    0   -1    0    0    1    0    0    0    ## [1] == j
+
+READ
+5 9 3 2 1 1
+# e/i|Arr [1] [2] | i j | l1 | N | 1
+      0   -1    0    0    0    0    0    0    3    ## Arr == A
+      0    0    0   -1    1    0   -4    0    0    ## [2] == i-4*l1
+      1    0    0    1    0    0    0    0    0    ## [2] >= 0
+      1    0    0   -1    0    0    0    0    3    ## -[2]+3 >= 0
+      0    0   -1    0    0    1    0    0    0    ## [1] == j
+
+# Number of Statement Extensions
+1
+<body>
+# Number of original iterators
+2
+# List of original iterators
+i j
+# Statement body expression
+A[j][i % 4] = A[j][i % 4] + 1;
+</body>
+
+# =============================================== Extensions
+<arrays>
+# Number of arrays
+4
+# Mapping array-identifiers/array-names
+1 i
+2 j
+3 A
+4 N
+</arrays>
+
+</OpenScop>
